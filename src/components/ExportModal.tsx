@@ -27,7 +27,7 @@ const exportOptions: ExportOption[] = [
   { format: "unity", optKey: "unity", proOnly: true },
   { format: "unreal", optKey: "unreal", proOnly: true },
 ]
-const CONTROL = "inline-flex min-h-9 shrink-0 items-center justify-center gap-1.5 border border-border px-3 py-2 text-xs font-medium transition-colors hover:border-muted-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:pointer-events-none disabled:opacity-40"
+const CONTROL = "inline-flex min-h-11 min-w-20 shrink-0 items-center justify-center gap-1.5 border border-border px-3 py-2 text-xs font-medium transition-colors hover:border-muted-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:pointer-events-none disabled:opacity-40"
 
 export function ExportModal({ open, onOpenChange, palette, isPro = false }: ExportModalProps) {
   const t = useTranslations("exportModal")
@@ -38,7 +38,7 @@ export function ExportModal({ open, onOpenChange, palette, isPro = false }: Expo
   const dialogRef = useRef<HTMLDivElement>(null)
   const copyTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const [copiedFormat, setCopiedFormat] = useState<ExportFormat | null>(null)
-  const [exporting, setExporting] = useState<ExportFormat | null>(null)
+  const [exporting, setExporting] = useState<{ format: ExportFormat; action: "copy" | "download" } | null>(null)
   const [feedback, setFeedback] = useState<"copied" | "downloaded" | "error" | null>(null)
   const [pngMode, setPngMode] = useState<"moodboard" | "sns">("sns")
   const [snsCardType, setSnsCardType] = useState<SnsCardType>("instagram")
@@ -90,8 +90,8 @@ export function ExportModal({ open, onOpenChange, palette, isPro = false }: Expo
   }, [open, palette, pngMode, snsCardType, showHex, showStats, showHistogram, previewRevision])
 
   const handleExport = async (format: ExportFormat, action: "copy" | "download", proOnly = false) => {
-    if (proOnly && !isPro) return
-    setExporting(format)
+    if (exporting || (proOnly && !isPro)) return
+    setExporting({ format, action })
     setFeedback(null)
     try {
       if (action === "download") {
@@ -136,7 +136,7 @@ export function ExportModal({ open, onOpenChange, palette, isPro = false }: Expo
       >
         <DialogHeader className="shrink-0 border-b border-border px-5 py-5 pr-12 text-left">
           <DialogTitle id={titleId}>{t("title")}</DialogTitle>
-          <DialogDescription id={descriptionId} className="break-words text-xs">{t("description", { name: palette.name })}</DialogDescription>
+          <DialogDescription id={descriptionId} className="break-words text-xs">{palette.name} · {label("저장하거나 복사할 형식을 선택하세요.", "Choose a format to download or copy.")}</DialogDescription>
         </DialogHeader>
         <div className="min-h-0 overflow-y-auto overscroll-contain p-5">
           <div className="grid gap-7 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
@@ -156,7 +156,7 @@ export function ExportModal({ open, onOpenChange, palette, isPro = false }: Expo
               <div className="flex min-h-48 max-h-80 items-start justify-center overflow-auto border border-border bg-background" aria-busy={previewStatus === "loading"}>
                 {preview && previewStatus === "ready" ? <img src={preview.url} alt={label("PNG 내보내기 미리보기", "PNG export preview")} className="block h-auto w-full" /> : <div className="flex min-h-48 flex-col items-center justify-center gap-3 p-5 text-center text-xs text-muted-foreground"><p>{previewStatus === "error" ? label("미리보기를 만들지 못했습니다.", "Could not create the preview.") : label("미리보기를 만드는 중…", "Rendering preview…")}</p>{previewStatus === "error" && <button type="button" className={CONTROL} onClick={() => setPreviewRevision((value) => value + 1)}>{label("다시 시도", "Try again")}</button>}</div>}
               </div>
-              <button type="button" className={cn(CONTROL, "w-full border-primary text-primary")} onClick={() => handleExport("png", "download")} disabled={!!exporting || previewStatus !== "ready"}><IoDownloadOutline className="h-4 w-4" />{exporting === "png" ? label("내보내는 중…", "Exporting…") : label("PNG 다운로드", "Download PNG")}</button>
+              <button type="button" className={cn(CONTROL, "w-full border-primary text-primary")} onClick={() => handleExport("png", "download")} disabled={!!exporting || previewStatus !== "ready"}><IoDownloadOutline className="h-4 w-4" />{exporting?.format === "png" ? label("내보내는 중…", "Exporting…") : label("PNG 다운로드", "Download PNG")}</button>
             </section>
             <section className="min-w-0 space-y-4">
               <div><h3 className="text-sm font-semibold">{label("데이터 · 코드", "Data & code")}</h3><p className="mt-1 text-xs text-muted-foreground">{label("파일로 저장하거나 프로젝트에 복사하세요.", "Download a file or copy directly into your project.")}</p></div>
@@ -168,8 +168,8 @@ export function ExportModal({ open, onOpenChange, palette, isPro = false }: Expo
                     <div className="min-w-0"><div className="flex flex-wrap items-center gap-2"><h4 className="text-xs font-semibold">{title}</h4>{locked && <span className="border border-border px-1.5 py-0.5 font-mono text-xs text-muted-foreground">PRO</span>}</div><p className="mt-1 text-xs leading-relaxed text-muted-foreground">{t(`opt.${option.optKey}Desc`)}</p></div>
                     <div className="flex flex-wrap gap-1.5">
                       {locked ? <button type="button" className={CONTROL} disabled><IoLockClosedOutline className="h-3.5 w-3.5" />{label("Pro 전용", "Pro only")}</button> : <>
-                        <button type="button" className={CONTROL} onClick={() => handleExport(option.format, "download", option.proOnly)} disabled={!!exporting} aria-label={`${title} ${t("download")}`}><IoDownloadOutline className="h-3.5 w-3.5" />{exporting === option.format ? label("처리 중…", "Working…") : t("download")}</button>
-                        <button type="button" className={CONTROL} onClick={() => handleExport(option.format, "copy", option.proOnly)} disabled={!!exporting} aria-label={`${title} ${t("copy")}`}>{copiedFormat === option.format ? <IoCheckmarkOutline className="h-3.5 w-3.5" /> : <IoCopyOutline className="h-3.5 w-3.5" />}{copiedFormat === option.format ? t("copied") : t("copy")}</button>
+                        <button type="button" className={CONTROL} onClick={() => handleExport(option.format, "download", option.proOnly)} disabled={!!exporting} aria-label={`${title} ${t("download")}`}><IoDownloadOutline className="h-3.5 w-3.5" />{exporting?.format === option.format && exporting.action === "download" ? label("처리 중…", "Working…") : t("download")}</button>
+                        <button type="button" className={CONTROL} onClick={() => handleExport(option.format, "copy", option.proOnly)} disabled={!!exporting} aria-label={`${title} ${t("copy")}`}>{copiedFormat === option.format ? <IoCheckmarkOutline className="h-3.5 w-3.5" /> : <IoCopyOutline className="h-3.5 w-3.5" />}{exporting?.format === option.format && exporting.action === "copy" ? label("복사 중…", "Copying…") : copiedFormat === option.format ? t("copied") : t("copy")}</button>
                       </>}
                     </div>
                   </div>

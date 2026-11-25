@@ -188,7 +188,7 @@ export function CompositionArrangementStudy() {
           <div className="cas-stage-toolbar">
             <div className="cas-view-actions">
               <button type="button" aria-pressed={silhouette} onClick={() => setSilhouette(value => !value)}>{t("실루엣으로 보기", "Silhouette view")}</button>
-              <button type="button" aria-pressed={!showSelection} onClick={() => { endDrag(); setShowSelection(value => !value) }}>{t("선택 표시 숨기기", "Hide selection marks")}</button>
+              <button type="button" aria-pressed={!showSelection} onClick={() => { endDrag(); setShowSelection(value => !value) }}>{showSelection ? t("선택 표시 숨기기", "Hide selection marks") : t("선택 표시 보기", "Show selection marks")}</button>
             </div>
           </div>
           <div className="cas-stage">
@@ -211,14 +211,14 @@ export function CompositionArrangementStudy() {
         <div className="cas-controls">
           <fieldset className="cas-comparison"><legend>{t("예시 배치 불러오기", "Try example arrangements")}</legend>
             <div className="cas-presets">{([0, 1] as const).map(value => <button key={value} type="button" aria-pressed={preset === value} onClick={() => applyPreset(value)}><span>{value === 0 ? "A" : "B"}</span>{presetNames[lesson][value]}</button>)}</div>
-            <p>{t("예시를 오가며 비교하세요. 직접 바꾼 배치는 아래 버튼으로 돌아갈 수 있어요.", "Compare the examples. Return to your own arrangement with the button below.")}</p>
+            <p>{savedObjects ? t("직접 바꾼 배치를 보관했어요. 비교 후 아래 버튼으로 돌아가세요.", "Your arrangement is kept. Use the button below to restore it after comparing.") : t("A와 B를 비교해 보세요. 물건을 직접 옮긴 뒤 예시를 고르면 내 배치도 보관돼요.", "Compare A and B. If you edit an arrangement, it is kept when you select an example.")}</p>
             <button className="cas-restore" type="button" disabled={!savedObjects} onClick={restoreArrangement}>{t("내 배치로 돌아가기", "Return to my arrangement")}</button>
           </fieldset>
           <fieldset className="cas-object-controls"><legend>{t("물건 선택", "Select an object")}</legend>
             <div className="cas-object-picker" role="group" aria-label={t("조절할 물건", "Object to adjust")}>
               {OBJECTS.map(id => <button key={id} type="button" aria-pressed={selectedId === id} onClick={() => setSelectedId(id)} onKeyDown={event => moveWithKeyboard(event, id)}>{names[id]}</button>)}
             </div>
-            <div className="cas-selected-title"><span>{names[selectedId]}</span><span>{t("선택됨", "Selected")}</span></div>
+            <div className="cas-selected-title" role="status"><span>{names[selectedId]}</span><span>{t("아래에서 조절", "Adjust below")}</span></div>
             {lesson === "scale" && <>
               {range(t("크기", "Scale"), Math.round(selected.scale * 100), 45, 185, value => editObject(selectedId, { scale: value / 100 }))}
               <p>{t("실루엣으로 바꿔 면적의 차이도 비교해보세요. 서로 다른 모양은 같은 배율에서도 다르게 보여요.", "Try the silhouette view to compare areas. Different shapes can feel different at the same scale.")}</p>
