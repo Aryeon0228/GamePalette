@@ -84,8 +84,8 @@ const config: Config = {
       },
       fontFamily: {
         sans: [
-          "var(--font-ibm-plex-sans)",
           "var(--font-ibm-plex-sans-kr)",
+          "var(--font-ibm-plex-sans)",
           "ui-sans-serif",
           "system-ui",
           "-apple-system",

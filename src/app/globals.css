@@ -36,9 +36,9 @@
     --text: var(--ink);
     --muted-color: #aaa;
     --pad: clamp(20px, 4vw, 56px);
-    --f-lat: var(--font-ibm-plex-sans), sans-serif;
-    --f-ko: var(--font-ibm-plex-sans), var(--font-ibm-plex-sans-kr), -apple-system, sans-serif;
-    --f-mono: var(--font-ibm-plex-mono), ui-monospace, monospace;
+    --f-lat: var(--font-ibm-plex-sans), var(--font-ibm-plex-sans-kr), sans-serif;
+    --f-ko: var(--font-ibm-plex-sans-kr), var(--font-ibm-plex-sans), -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+    --f-mono: var(--font-ibm-plex-mono), var(--font-ibm-plex-sans-kr), ui-monospace, monospace;
     --lab-header-height: 52px;
   }
 
@@ -49,9 +49,9 @@
   }
   /* next/font sets its variables on <body>, so the font tokens that read them are resolved here. */
   body {
-    --f-lat: var(--font-ibm-plex-sans), sans-serif;
-    --f-ko: var(--font-ibm-plex-sans), var(--font-ibm-plex-sans-kr), -apple-system, sans-serif;
-    --f-mono: var(--font-ibm-plex-mono), ui-monospace, monospace;
+    --f-lat: var(--font-ibm-plex-sans), var(--font-ibm-plex-sans-kr), sans-serif;
+    --f-ko: var(--font-ibm-plex-sans-kr), var(--font-ibm-plex-sans), -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+    --f-mono: var(--font-ibm-plex-mono), var(--font-ibm-plex-sans-kr), ui-monospace, monospace;
     @apply bg-background text-foreground;
     margin: 0;
     font-family: var(--f-ko);

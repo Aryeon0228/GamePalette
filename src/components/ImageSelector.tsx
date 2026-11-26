@@ -155,7 +155,7 @@ export function ImageSelector({
         ctx.fillStyle = "rgba(100, 116, 139, 0.95)"
         ctx.fillRect(x + width / 2 - 30, y + height / 2 - 10, 60, 20)
         ctx.fillStyle = "white"
-        ctx.font = "12px sans-serif"
+        ctx.font = `12px ${getComputedStyle(document.body).getPropertyValue('--f-ko')}`
         ctx.textAlign = "center"
         ctx.fillText(`${Math.round(width)}×${Math.round(height)}`, x + width / 2, y + height / 2 + 4)
       }

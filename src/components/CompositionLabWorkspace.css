@@ -67,7 +67,7 @@
 .composition-section-heading h2 > span { color: var(--k5); font: 12px var(--f-mono); }
 .composition-section-heading p { color: var(--k6); font-size: 14px; line-height: 1.7; text-align: right; }
 
-.composition-reference { display: flex; gap: 16px; margin-top: 40px; color: var(--k5); font-size: 12px; line-height: 1.9; }
+.composition-reference { display: flex; gap: 16px; margin-top: 40px; color: var(--k5); font-size: 13px; line-height: 1.9; }
 .composition-reference > span { flex-shrink: 0; }
 .composition-reference a { color: var(--k8); text-underline-offset: 4px; }
 .composition-reference a:hover { color: var(--k10); }
@@ -99,3 +99,16 @@
 .composition-heading>p,.composition-section-heading p{color:var(--k7)}
 .composition-section-heading h2{font-size:22px;font-weight:500}
 .composition-jumps a{background:transparent;border-radius:0;border-bottom:1px solid var(--k3);padding-inline:4px;margin-right:16px}
+
+/* Shared Lab type roles. Numeric content keeps its own mono face. */
+.composition-lab { font-family:var(--f-ko); font-weight:400; }
+.composition-lab :is(button,input,select,textarea,summary) { font-family:var(--f-ko); }
+.composition-lab :is(code,pre,kbd,output,input[type=number]) { font-family:var(--f-mono); font-variant-numeric:tabular-nums; }
+.composition-lab :is(h2,h3,h4) { font-family:var(--f-ko); line-height:1.4; letter-spacing:0; font-weight:500; }
+.composition-lab :is(textarea,input[type=text],input[type=search]) { font-size:16px; }
+@media(max-width:759px) { .composition-lab select { font-size:16px; } }
+
+.composition-heading h1 { font-weight:400; }
+.composition-section-heading h2 { font-size:20px; }
+.composition-lab :is(.cas-controls legend,.ics-controls legend) { font-size:14px; font-weight:500; letter-spacing:0; }
+.composition-lab :is(.cas-controls p,.ics-controls p,.cas-help,.ics-note,.cas-lesson-note) { font-size:14px; line-height:1.7; }

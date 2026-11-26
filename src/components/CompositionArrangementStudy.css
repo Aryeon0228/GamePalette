@@ -20,7 +20,7 @@
 .cas-panel { order: 2; display: flex; flex-direction: column; }
 .cas-panel > .cas-layout { order: 1; margin-top: 12px; }
 .cas-panel > .cas-intro { order: 2; margin: 16px 4px 4px; color: var(--k6); font-size: 14px; line-height: 1.75; }
-.cas-lesson-note { order: 3; margin: 4px 4px 0; color: var(--k5); font-size: 12px; line-height: 1.7; }
+.cas-lesson-note { order: 3; margin: 4px 4px 0; color: var(--k5); font-size: 13px; line-height: 1.7; }
 
 .cas-layout { display: grid; grid-template-columns: minmax(0, 1fr) 280px; align-items: start; gap: 12px 20px; padding: 12px; border-radius: var(--co-radius); background: var(--k1); }
 .cas-visual { min-width: 0; }
@@ -42,7 +42,7 @@
 /* Keep keyboard focus visible even while the passive selection mark is hidden. */
 .is-observing .cas-object:focus-visible .cas-selection,
 .cas-object:focus-visible .cas-selection { opacity: 1; stroke: #4d4d4d; stroke-width: 2; stroke-dasharray: none; }
-.cas-help { margin: 12px 4px 0; color: var(--k5); font-size: 12px; line-height: 1.7; }
+.cas-help { margin: 12px 4px 0; color: var(--k5); font-size: 13px; line-height: 1.7; }
 .cas-question { display: flex; align-items: baseline; gap: 12px; margin: 16px 4px 4px; padding-top: 16px; border-top: 1px solid var(--k2); }
 .cas-question > span { flex-shrink: 0; color: var(--k9); font: 500 16px var(--f-mono); }
 .cas-question p { color: var(--k9); font-size: 16px; line-height: 1.7; word-break: keep-all; overflow-wrap: anywhere; }
@@ -51,8 +51,8 @@
 .cas-controls { display: grid; gap: 16px; padding: 4px 8px 8px 0; }
 .cas-controls fieldset { min-width: 0; margin: 0; padding: 12px 0 0; border: 0; border-top: 1px solid var(--k2); }
 .cas-controls fieldset:first-child { padding-top: 4px; border-top: 0; }
-.cas-controls legend { padding: 0 0 8px; color: var(--k5); font-size: 12px; letter-spacing: .04em; }
-.cas-controls p { margin: 8px 0 0; color: var(--k5); font-size: 12px; line-height: 1.7; word-break: keep-all; overflow-wrap: anywhere; }
+.cas-controls legend { padding: 0 0 8px; color: var(--k5); font-size: 13px; letter-spacing: .04em; }
+.cas-controls p { margin: 8px 0 0; color: var(--k5); font-size: 13px; line-height: 1.7; word-break: keep-all; overflow-wrap: anywhere; }
 .cas-presets { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
 .composition-arrangement-study .cas-presets button { flex-direction: column; align-items: flex-start; justify-content: center; gap: 2px; min-height: 60px; padding: 8px 12px; border-radius: 12px; background: var(--k0); text-align: left; }
 .composition-arrangement-study .cas-presets button:hover { background: var(--k2); }

@@ -33,7 +33,7 @@
 .lighting-swatch { display: block; flex-shrink: 0; width: 28px; height: 28px; border-radius: 50%; box-shadow: inset 0 0 0 1px var(--cl-edge, rgb(255 255 255 / .1)); }
 .lighting-samples code { display: block; color: var(--k5); font: 12px/1.6 var(--f-mono); white-space: nowrap; }
 .lighting-sample-arrow { position: absolute; top: 6px; right: 8px; color: var(--k5); font-size: 12px; }
-.lighting-model-note { margin: 12px 0 0; color: var(--k5); font-size: 12px; line-height: 1.65; }
+.lighting-model-note { margin: 12px 0 0; color: var(--k5); font-size: 13px; line-height: 1.65; }
 .lighting-model-note strong { color: var(--k7); font-weight: 400; }
 .lighting-lab-connection { margin: 12px 0 0; padding-top: 12px; border-top: 1px solid var(--k2); color: var(--k6); font-size: 14px; line-height: 1.8; }
 .lighting-lab-connection a { color: var(--k9); text-decoration: underline; text-underline-offset: 3px; }

@@ -7,7 +7,7 @@
 .image-value-study button:focus-visible, .image-value-study input:focus-visible, .ivs-explanation summary:focus-visible { outline: 2px solid var(--k10); outline-offset: 3px; }
 .ivs-reset { min-height: 36px; padding: 0 14px; border: 0; border-radius: 999px; background: transparent; color: var(--k6); }
 .ivs-reset:hover { background: var(--k2); color: var(--k10); }
-.image-value-study .ivs-hint { margin: 0 0 16px; color: var(--k5); font-size: 12px; line-height: 1.6; }
+.image-value-study .ivs-hint { margin: 0 0 16px; color: var(--k5); font-size: 13px; line-height: 1.6; }
 .ivs-layout { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); align-items: start; gap: 20px; }
 .ivs-image-side, .ivs-controls { min-width: 0; }
 .color-lab .ivs-preview-modes { display: flex; margin-bottom: 8px; }
@@ -19,7 +19,7 @@
   background-position: 0 0, 8px 8px; background-size: 16px 16px;
 }
 .ivs-preview canvas { display: block; width: 100%; height: 100%; object-fit: contain; }
-.ivs-message { padding: 16px; color: var(--k5); font-size: 12px; line-height: 1.5; text-align: center; background: var(--k0); }
+.ivs-message { padding: 16px; color: var(--k5); font-size: 13px; line-height: 1.5; text-align: center; background: var(--k0); }
 .ivs-message p { margin: 0 0 8px; }
 .ivs-message button { min-height: 36px; padding: 0 14px; border: 0; border-radius: 999px; background: var(--k2); color: var(--k9); }
 .ivs-scale-label { display: flex; align-items: center; justify-content: space-between; gap: 6px; min-height: 28px; margin-bottom: 8px; color: var(--k5); font-size: 12px; }
@@ -28,7 +28,7 @@
 .ivs-threshold > span { display: flex; align-items: center; justify-content: space-between; gap: 6px; color: var(--k6); font-size: 14px; }
 .ivs-threshold output { color: var(--k10); font-size: 14px; }
 .ivs-threshold input { margin-top: 2px; }
-.image-value-study .ivs-selection-note { margin: 0; color: var(--k5); font-size: 12px; line-height: 1.55; }
+.image-value-study .ivs-selection-note { margin: 0; color: var(--k5); font-size: 13px; line-height: 1.55; }
 .ivs-areas { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 16px; }
 .ivs-areas button { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 6px; min-height: 44px; padding: 6px 10px; border: 0; border-radius: 999px; background: var(--k0); color: var(--k6); font-size: 12px; }
 .ivs-areas button:not(:disabled):hover { background: var(--k2); color: var(--k10); }
