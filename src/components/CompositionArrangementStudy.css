@@ -2,7 +2,7 @@
 .composition-arrangement-study { display: flex; flex-direction: column; min-width: 0; color: var(--k9); }
 .composition-arrangement-study button {
   display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 40px; padding: 0 16px;
-  border: 0; border-radius: 999px; background: var(--k2); color: var(--k9); font-size: 14px; line-height: 1.35;
+  border: 0; border-radius: 8px; background: var(--k2); color: var(--k9); font-size: 14px; line-height: 1.35;
   transition: background-color .15s, color .15s;
 }
 .composition-arrangement-study button:hover { background: var(--k3); color: var(--k10); }
@@ -11,7 +11,7 @@
 .composition-arrangement-study button:disabled:hover { background: var(--k2); color: var(--k9); }
 
 /* Lessons: page tabs, pills on the card gray. */
-.cas-tabs { order: 1; display: flex; gap: 2px; width: fit-content; max-width: 100%; padding: 4px; overflow-x: auto; border-radius: 999px; background: var(--k1); scrollbar-width: none; }
+.cas-tabs { order: 1; display: flex; gap: 2px; width: fit-content; max-width: 100%; padding: 4px; overflow-x: auto; border-radius: 8px; background: var(--k1); scrollbar-width: none; }
 .cas-tabs::-webkit-scrollbar { display: none; }
 .composition-arrangement-study .cas-tabs button { flex-shrink: 0; padding: 0 22px; background: transparent; color: var(--k6); white-space: nowrap; }
 .composition-arrangement-study .cas-tabs button:hover { background: transparent; color: var(--k10); }
@@ -60,7 +60,7 @@
 .cas-presets button > span { display: block; color: var(--k5); font: 12px var(--f-mono); }
 .cas-presets button[aria-pressed=true] > span { color: var(--k3); }
 .composition-arrangement-study .cas-restore { width: 100%; margin-top: 12px; }
-.cas-object-picker { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 2px; padding: 3px; border-radius: 999px; background: var(--k0); }
+.cas-object-picker { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 2px; padding: 3px; border-radius: 8px; background: var(--k0); }
 .composition-arrangement-study .cas-object-picker button { min-height: 34px; padding: 0 4px; background: transparent; color: var(--k6); }
 .composition-arrangement-study .cas-object-picker button:hover { background: transparent; color: var(--k10); }
 .composition-arrangement-study .cas-object-picker button[aria-pressed=true] { background: var(--k10); color: var(--k0); }
@@ -96,7 +96,7 @@
   .cas-controls fieldset + fieldset { padding-top: 12px; }
   .cas-presets { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .composition-arrangement-study .cas-presets button { flex-direction: column; align-items: flex-start; gap: 2px; min-height: 56px; }
-  .cas-object-picker { grid-template-columns: repeat(4, minmax(0, 1fr)); border-radius: 999px; }
+  .cas-object-picker { grid-template-columns: repeat(4, minmax(0, 1fr)); border-radius: 8px; }
 }
 @media (pointer: coarse), (max-width: 600px) {
   .composition-arrangement-study button { min-height: 44px; }

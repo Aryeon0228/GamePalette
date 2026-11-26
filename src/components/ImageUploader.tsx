@@ -210,21 +210,25 @@ export function ImageUploader({ onImageLoad, currentImage, onClear }: ImageUploa
       </div>
 
       {showUrlInput ? (
-        <div className="flex space-x-2">
+        <div className="image-url-field">
+          <label htmlFor="image-source-url" className="text-sm">{t("urlLabel")}</label>
+          <div className="image-url-actions">
           <Input
+            id="image-source-url"
             type="url"
-            aria-label={t("urlPlaceholder")}
+            aria-label={t("urlLabel")}
             placeholder={t("urlPlaceholder")}
             value={urlValue}
             onChange={(e) => setUrlValue(e.target.value)}
             onKeyDown={(e) => e.key === 'Enter' && handleUrlSubmit()}
           />
-          <Button onClick={handleUrlSubmit} disabled={isLoading}>
-            {t("load")}
-          </Button>
           <Button variant="ghost" onClick={() => setShowUrlInput(false)}>
             {t("cancel")}
           </Button>
+          <Button onClick={handleUrlSubmit} disabled={isLoading}>
+            {t("load")}
+          </Button>
+          </div>
         </div>
       ) : (
         <Button

@@ -548,9 +548,9 @@ export function ColorLabWorkspace() {
               <div className="saved-palette-row">{store.savedPalettes.slice(-4).reverse().map(item => <Link key={item.id} href={`/palette/${item.id}`} className="saved-palette-card"><div>{item.colors.map((color, index) => <span key={index} style={{ background: color.hex }}/>)}</div><p>{item.name}<span>{item.colors.length}</span></p></Link>)}</div>
             </div>}
           </> : <div className="cl-empty-palette" role="status">
-            <p>{busy ? label("이미지에서 색을 가져오고 있어요.", "Extracting colors from your image.") : label("아직 팔레트가 비어 있어요.", "Your palette is empty.")}</p>
-            <span>{label("이미지에서 색을 뽑거나, 현재 색으로 시작하세요.", "Extract colors from an image, or start with the current color.")}</span>
-            <button type="button" className="cl-btn cl-btn-primary" disabled={!ready || busy} onClick={() => addColors([activeHex])}><span className="cl-chip-dot" style={{ backgroundColor: activeHex }} aria-hidden="true"/>{label("현재 색으로 시작", "Start with the current color")}</button>
+            <p>{busy ? label("이미지 색 추출 중…", "Extracting colors from your image.") : label("팔레트에 담긴 색 없음", "Your palette is empty.")}</p>
+            <span>{label("이미지에서 색을 추출하거나 현재 색을 추가하세요.", "Extract colors from an image, or start with the current color.")}</span>
+            <button type="button" className="cl-btn cl-btn-primary" disabled={!ready || busy} onClick={() => addColors([activeHex])}><span className="cl-chip-dot" style={{ backgroundColor: activeHex }} aria-hidden="true"/>{label("현재 색 추가", "Start with the current color")}</button>
           </div>}
         </section>
 
@@ -576,13 +576,13 @@ export function ColorLabWorkspace() {
           <div className="cl-kept">
             <h3 className="cl-label">{label("보관한 색", "Kept colors")}</h3>
             {savedColors.colors.length ? <div className="favorite-colors">{savedColors.colors.map(hex => <button key={hex} type="button" title={hex} aria-label={`${label("색 선택", "Select color")} ${hex}`} aria-pressed={hex === activeHex.toUpperCase()} style={{ background: hex }} onClick={() => selectColor(hex)}/>)}</div>
-              : <p className="cl-note">{label("보관을 누르면 자주 쓰는 색이 여기에 모여요.", "Colors you keep gather here.")}</p>}
+              : <p className="cl-note">{label("현재 색의 보관 버튼을 누르면 여기에 저장됩니다.", "Colors you keep gather here.")}</p>}
           </div>
         </aside>
       </div>
 
       <div className="cl-tools">
-        <p className="cl-tools-hint">{label("아래로 스크롤하거나 메뉴를 눌러 도구를 살펴보세요.", "Scroll through the tools below, or use the menu to jump to a section.")} <span aria-hidden="true">↓</span></p>
+        <p className="cl-tools-hint">{label("도구 바로가기", "Scroll through the tools below, or use the menu to jump to a section.")} <span aria-hidden="true">↓</span></p>
         <div className="cl-tabbar">
           <nav className="cl-tabs" aria-label={label("도구 바로가기", "Tool shortcuts")}>
             {TOOL_SECTIONS.map(item => <a key={item.id} ref={element => { sectionLinks.current[item.id] = element }} href={`#${item.panel}`} aria-current={activeSection === item.id ? "location" : undefined}>{ko ? item.ko : item.en}</a>)}

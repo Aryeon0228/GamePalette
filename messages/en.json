@@ -364,7 +364,8 @@
     "errReadFail": "Failed to read file",
     "errProcessFail": "Failed to process file",
     "errInvalidUrl": "Please enter a valid URL",
-    "errLoadUrlFail": "Failed to load image from URL"
+    "errLoadUrlFail": "Failed to load image from URL",
+    "urlLabel": "Image URL"
   },
   "imageSelector": {
     "selectRegion": "Select Region",

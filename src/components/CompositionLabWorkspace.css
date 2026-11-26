@@ -1,12 +1,12 @@
 /* Composition Lab — the same quiet workspace as Color Lab.
    The frame stays in the 11-step gray wedge; the only tones that matter are the ones being arranged.
-   One type scale (12 · 14 · 16 · 20 · 28), pills for every choice, 20px cards instead of ruled boxes. */
+   Shared type roles, 8px controls and 10px panels instead of nested ruled boxes. */
 
 .composition-lab {
   --k0: #000; --k1: #1a1a1a; --k2: #333; --k3: #4d4d4d; --k4: #666; --k5: #8f8f8f;
   --k6: #a6a6a6; --k7: #bfbfbf; --k8: #d9d9d9; --k9: #ececec; --k10: #fff;
-  --co-radius: 20px;
-  --co-radius-m: 14px;
+  --co-radius: 10px;
+  --co-radius-m: 8px;
   --co-sticky: var(--lab-header-height, 52px);
   max-width: 1440px;
   margin: 0 auto;
@@ -54,7 +54,7 @@
   position: sticky; top: var(--co-sticky); z-index: 25; display: flex; flex-wrap: wrap; gap: 8px;
   margin: 0 calc(-1 * var(--pad, 48px)); padding: 12px var(--pad, 48px); background: var(--k0);
 }
-.composition-jumps a { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 18px; border-radius: 999px; background: var(--k1); color: var(--k8); font-size: 14px; text-decoration: none; transition: background-color .15s, color .15s; }
+.composition-jumps a { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 18px; border-radius: 8px; background: var(--k1); color: var(--k8); font-size: 14px; text-decoration: none; transition: background-color .15s, color .15s; }
 .composition-jumps a > span { color: var(--k5); font: 12px var(--f-mono); }
 .composition-jumps a:hover { background: var(--k2); color: var(--k10); }
 
@@ -112,3 +112,6 @@
 .composition-section-heading h2 { font-size:20px; }
 .composition-lab :is(.cas-controls legend,.ics-controls legend) { font-size:14px; font-weight:500; letter-spacing:0; }
 .composition-lab :is(.cas-controls p,.ics-controls p,.cas-help,.ics-note,.cas-lesson-note) { font-size:14px; line-height:1.7; }
+
+.composition-lab :is(.cas-controls button,.cas-view-actions button,.cas-actions button,.cas-tabs button,.ics-controls button,.ics-actions button) { min-height:44px; border-radius:8px; }
+.composition-lab .composition-reference { font-size:14px; }

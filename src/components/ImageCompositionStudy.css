@@ -2,7 +2,7 @@
 .image-composition-study { min-width: 0; color: var(--k9); }
 .image-composition-study button {
   display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 40px; padding: 0 16px;
-  border: 0; border-radius: 999px; background: var(--k2); color: var(--k9); font-size: 14px; line-height: 1.35;
+  border: 0; border-radius: 8px; background: var(--k2); color: var(--k9); font-size: 14px; line-height: 1.35;
   transition: background-color .15s, color .15s;
 }
 .image-composition-study button:hover { background: var(--k3); color: var(--k10); }
@@ -15,7 +15,7 @@
 .ics-preview-toolbar > span { font: 12px var(--f-ko); }
 .ics-buttons { display: flex; flex-wrap: wrap; gap: 8px; }
 /* A group of choices sits in a black well, like every "pick one" in the labs. */
-.ics-buttons[role=group] { flex-wrap: nowrap; gap: 2px; width: fit-content; max-width: 100%; padding: 3px; overflow-x: auto; border-radius: 999px; background: var(--k0); scrollbar-width: none; }
+.ics-buttons[role=group] { flex-wrap: nowrap; gap: 2px; width: fit-content; max-width: 100%; padding: 3px; overflow-x: auto; border-radius: 8px; background: var(--k0); scrollbar-width: none; }
 .ics-buttons[role=group]::-webkit-scrollbar { display: none; }
 .image-composition-study .ics-buttons[role=group] button { flex-shrink: 0; min-height: 34px; padding: 0 14px; background: transparent; color: var(--k6); white-space: nowrap; }
 .image-composition-study .ics-buttons[role=group] button:hover { background: transparent; color: var(--k10); }
