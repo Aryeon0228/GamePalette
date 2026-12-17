@@ -46,7 +46,7 @@ export function ImageCompositionStudy({ imageUrl, onImageLoad }: { imageUrl: str
   const height = Math.min(500, Math.max(1, Math.round(width / aspect)))
   const visibleRatio = aspect
   const guideNames = { thirds: t("삼분할", "Thirds"), golden: t("황금 분할", "Golden grid"), diagonals: t("대각선", "Diagonals"), spiral: t("황금 나선", "Golden spiral") }
-  const previewLabel = original ? t("원본 색", "Original color") : `${t("흑백 경계", "Threshold")} ${threshold}`
+  const previewLabel = original ? t("원본 색", "Original") : `${t("흑백 경계", "Threshold")} ${threshold}`
   const geometries = useMemo(() => guides.map(kind => ({ kind, ...compositionGuideGeometry(kind) })), [guides])
 
   useEffect(() => { if (!imageUrl) setSampleFor(null) }, [imageUrl, setSampleFor])
@@ -110,10 +110,10 @@ export function ImageCompositionStudy({ imageUrl, onImageLoad }: { imageUrl: str
 
   return <div className="image-composition-study">
     <div className="ics-toolbar">
-      <div className="ics-source"><span>{useSample ? t("구도 예시", "Composition sample") : t("내 이미지 · 구도 미리보기", "My image · framing preview")}</span>
+      <div className="ics-source"><span>{useSample ? t("예시 이미지", "Sample image") : t("내 이미지", "My image")}</span>
         {imageUrl && <div className="ics-buttons" role="group" aria-label={t("구도 실습 이미지", "Composition source")}><button type="button" aria-pressed={!useSample} onClick={() => setSampleFor(null)}>{t("내 이미지", "My image")}</button><button type="button" aria-pressed={useSample} onClick={() => setSampleFor(imageUrl)}>{t("구도 예시", "Sample")}</button></div>}
       </div>
-      <div className="ics-buttons"><button type="button" onClick={() => fileRef.current?.click()}>{t("이미지 열기", "Open image")}</button><button type="button" onClick={reset}>{t("구도 실습 초기화", "Reset composition")}</button></div>
+      <div className="ics-buttons"><button type="button" onClick={() => fileRef.current?.click()}>{t("이미지 열기", "Open image")}</button><button type="button" onClick={reset}>{t("구도 초기화", "Reset framing")}</button></div>
       <input ref={fileRef} className="sr-only" tabIndex={-1} type="file" accept="image/*" aria-label={t("구도 실습용 이미지 파일", "Image file for composition")} onChange={e => {
         const file = e.target.files?.[0]; e.target.value = ""
         if (!file) return
@@ -132,7 +132,7 @@ export function ImageCompositionStudy({ imageUrl, onImageLoad }: { imageUrl: str
     {fileError && <p role="alert">{fileError}</p>}
     <div className="ics-layout">
       <div className="ics-visual">
-        <div className="ics-preview-toolbar"><div className="ics-buttons" role="group" aria-label={t("구도 미리보기", "Composition preview")}><button type="button" aria-pressed={!original} onClick={() => setOriginal(false)}>{t("흑백 2단계", "Two-tone mask")}</button><button type="button" aria-pressed={original} onClick={() => setOriginal(true)}>{t("원본 색", "Original color")}</button></div><span>{activeSource ? `${t("화면 비율", "Frame ratio")} ${aspect.toFixed(2)}:1` : "—"}</span></div>
+        <div className="ics-preview-toolbar"><div className="ics-buttons" role="group" aria-label={t("구도 미리보기", "Composition preview")}><button type="button" aria-pressed={!original} onClick={() => setOriginal(false)}>{t("흑백 2단계", "Two tones")}</button><button type="button" aria-pressed={original} onClick={() => setOriginal(true)}>{t("원본 색", "Original")}</button></div><span>{activeSource ? `${t("화면 비율", "Frame ratio")} ${aspect.toFixed(2)}:1` : "—"}</span></div>
         <div className="ics-stage" aria-busy={!activeSource && !loadError}>
           {activeSource ? <div className="ics-frame" style={{ width: `min(100%, calc(var(--ics-frame-height) * ${aspect}))`, aspectRatio: visibleRatio }}>
             <canvas ref={canvasRef} role="img" aria-label={`${t("구도 미리보기", "Composition preview")} · ${previewLabel}`} />
@@ -143,14 +143,13 @@ export function ImageCompositionStudy({ imageUrl, onImageLoad }: { imageUrl: str
             </div>
           </div> : <div className="ics-load" role="status">{loadError ? <>{t("이미지를 읽지 못했어요.", "Could not read this image.")} <button type="button" onClick={() => setRetry(n => n + 1)}>{t("다시 시도", "Retry")}</button></> : t("이미지를 읽는 중…", "Reading image…")}</div>}
         </div>
-        <div className="ics-area"><span>{t("현재 프레임의 흑백 면적", "Mask areas in this frame")}</span><span>{t("검정", "Black")} <b>{measuredArea === null ? "—" : `${measuredArea.toFixed(1)}%`}</b> · {t("흰색", "White")} <b>{measuredArea === null ? "—" : `${(100 - measuredArea).toFixed(1)}%`}</b></span></div>
-        <p className="ics-note">{t("구도 선은 정답이 아닌 비교 도구예요. 큰 덩어리, 여백, 시선이 모이는 위치를 관찰하세요.", "Guides help comparison, not grading. Look at large shapes, negative space, and the focal point.")}</p>
+        <div className="ics-area"><span>{t("흑백 면적", "Mask areas")}</span><span>{t("검정", "Black")} <b>{measuredArea === null ? "—" : `${measuredArea.toFixed(1)}%`}</b> · {t("흰색", "White")} <b>{measuredArea === null ? "—" : `${(100 - measuredArea).toFixed(1)}%`}</b></span></div>
       </div>
       <div className="ics-controls">
         <fieldset><legend>{t("명암 덩어리", "Value masses")}</legend>
           {range(t("흑백을 나눌 밝기", "Threshold"), threshold, setThreshold, 0, 255)}
           <div className="ics-buttons"><button type="button" aria-pressed={inverted} onClick={() => setInverted(v => !v)}>{t("흑백 반전", "Invert mask")}</button></div>
-          <p>{t("이 값보다 어두우면 검정, 밝으면 흰색으로 표시합니다. 배경과 그림자도 함께 묶여요.", "Groups pixels by brightness, including backgrounds and interior shadows.")}</p>
+          <p>{t("기준보다 어두운 곳은 검정, 나머지는 흰색으로 보여요.", "Darker areas appear black. The rest appear white.")}</p>
         </fieldset>
         <fieldset><legend>{t("화면 비율", "Frame ratio")}</legend>
           <div className="ics-buttons ics-ratios" role="group" aria-label={t("화면 비율", "Frame ratio")}>{[["original", t("원본", "Original")], ["1", "1:1"], [String(4 / 3), "4:3"], ["1.5", "3:2"], [String(16 / 9), "16:9"], [String(9 / 16), "9:16"], [String((1 + Math.sqrt(5)) / 2), t("황금비 1.62:1", "Golden 1.62:1")]].map(([value, name]) => <button type="button" key={value} aria-pressed={ratio === value} onClick={() => { setRatio(value); setPanX(0); setPanY(0) }}>{name}</button>)}</div>

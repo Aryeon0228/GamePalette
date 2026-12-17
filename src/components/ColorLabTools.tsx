@@ -116,8 +116,12 @@ export function ColorLabTools({ hex, mode, onSelectColor, onAddColors, overview 
   const grid = useMemo(() => generateColdwarmGrid(color, {
     steps: 4, maxHueShift: hueShiftForIntensity(intensity),
   }), [color, intensity])
+  const [gridFocus, setGridFocus] = useState<number | null>(null)
+  const cells = grid.rows.flat()
+  const inspectedGridHex = cells.find(cell => cell.color.hex === inspectedColors.coldwarm)?.color.hex ?? color.hex
   const family = hueFamily(color)
   const textColor = bestTextColor(color.hex)
+  const textColorName = textColor === "#FFFFFF" ? t("white") : t("black")
 
   const handleCopy = async (value: string, token: string) => {
     try {
@@ -261,8 +265,39 @@ export function ColorLabTools({ hex, mode, onSelectColor, onAddColors, overview 
             {renderCompactCard(t("coldwarmTitle"), <>
               <p className="overview-purpose">{t("coldwarmSub")}</p>
               <div className="overview-coldwarm">
-                <div className="overview-coldwarm-map"><div className="overview-axis"><span>← {tc("cold")}</span><span>{tc("warm")} →</span></div><div className="overview-coldwarm-grid" style={{ gridTemplateColumns: `repeat(${grid.size}, minmax(0, 1fr))` }}>{grid.rows.flat().map((cell) => <button type="button" key={`${cell.tempStep}:${cell.valueStep}`} title={`${cell.color.hex} · H${cell.color.hsl.h} S${cell.color.hsl.s} L${cell.color.hsl.l}`} aria-label={`${label("색상 선택", "Select color")} ${cell.color.hex}`} className={cn("overview-swatch", cell.isBase && "is-base")} style={{ background: cell.color.hex }} onMouseEnter={() => setInspectedColors((previous) => ({ ...previous, coldwarm: cell.color.hex }))} onFocus={() => setInspectedColors((previous) => ({ ...previous, coldwarm: cell.color.hex }))} onClick={() => onSelectColor(cell.color.hex)} />)}</div></div>
-                <div className="overview-coldwarm-controls">{renderCompactSelect(intensity, ["subtle", "normal", "strong"], setIntensity, label("강도", "Strength"), (value) => tc(value))}<p className="overview-note">↑ {tc("light")}<br />↓ {tc("dark")}</p>{renderCompactCopy(grid.rows.flat().find((cell) => cell.color.hex === inspectedColors.coldwarm)?.color.hex ?? color.hex, "overview-coldwarm-copy", grid.rows.flat().find((cell) => cell.color.hex === inspectedColors.coldwarm)?.color.hex ?? color.hex)}<span className="overview-note">{label("가운데 행을 추가합니다.", "Adds the middle row.")}</span></div>
+                <div className="overview-coldwarm-map">
+                  <div className="overview-axis"><span>← {tc("cold")}</span><span>{tc("warm")} →</span></div>
+                  <div className="overview-coldwarm-grid" role="group" aria-label={label("방향키로 색상 탐색", "Explore colors with the arrow keys")}
+                    style={{ gridTemplateColumns: `repeat(${grid.size}, minmax(0, 1fr))` }}>
+                    {cells.map((cell, index) => {
+                      const { hex, hsl } = cell.color
+                      const inspect = () => setInspectedColors(previous => ({ ...previous, coldwarm: hex }))
+                      return <button type="button" key={`${cell.tempStep}:${cell.valueStep}`}
+                        title={`${hex} · H${hsl.h} S${hsl.s} L${hsl.l}`} aria-label={`${label("색상 선택", "Select color")} ${hex}`}
+                        className={cn("overview-swatch", cell.isBase && "is-base")} style={{ background: hex }}
+                        tabIndex={(gridFocus === null ? cell.isBase : index === gridFocus) ? 0 : -1}
+                        onMouseEnter={inspect} onFocus={() => { setGridFocus(index); inspect() }}
+                        onKeyDown={event => {
+                          const column = index % grid.size
+                          const move = {
+                            ArrowLeft: column > 0 ? -1 : 0, ArrowRight: column < grid.size - 1 ? 1 : 0,
+                            ArrowUp: -grid.size, ArrowDown: grid.size, Home: -column, End: grid.size - 1 - column,
+                          }[event.key]
+                          if (move === undefined) return
+                          event.preventDefault()
+                          const next = event.currentTarget.parentElement?.children[index + move]
+                          if (next instanceof HTMLButtonElement) next.focus()
+                        }}
+                        onClick={() => onSelectColor(hex)} />
+                    })}
+                  </div>
+                </div>
+                <div className="overview-coldwarm-controls">
+                  {renderCompactSelect(intensity, ["subtle", "normal", "strong"], setIntensity, label("강도", "Strength"), value => tc(value))}
+                  <p className="overview-note">↑ {tc("light")}<br />↓ {tc("dark")}</p>
+                  {renderCompactCopy(inspectedGridHex, "overview-coldwarm-copy", inspectedGridHex)}
+                  <span className="overview-note">{label("가운데 행을 추가합니다.", "Adds the middle row.")}</span>
+                </div>
               </div>
             </>, renderCompactAdd(grid.rows[Math.floor(grid.size / 2)].map((cell) => cell.color)))}
           </div>
@@ -293,8 +328,27 @@ export function ColorLabTools({ hex, mode, onSelectColor, onAddColors, overview 
           </div>
         </>, undefined, "overview-formats-card")}
         {analysisSection !== "formats" && renderCompactCard(t("contrastTitle"), <>
-          <div className="overview-contrast">{[{ bg: "#FFFFFF", title: t("onWhite") }, { bg: "#000000", title: t("onBlack") }].map(({ bg, title }) => { const report = contrastReport(color.hex, bg); return <div key={bg}><div className="overview-aa" style={{ background: bg, color: color.hex }}>Aa<span>{report.ratio.toFixed(2)} : 1</span></div><p>{title}</p><div className="overview-passes">{[{ ok: report.aaLarge, label: label("큰 AA", "AA L") }, { ok: report.aaNormal, label: "AA" }, { ok: report.aaaNormal, label: "AAA" }].map((item) => <span key={item.label} className={item.ok ? "pass" : "fail"}>{item.ok ? "✓" : "×"} {item.label}</span>)}</div></div> })}</div>
-          <p className="overview-note">{t("bestText")} <strong>{textColor === "#FFFFFF" ? t("white") : t("black")}</strong></p>
+          <div className="overview-contrast">
+            {[{ bg: "#FFFFFF", title: t("onWhite") }, { bg: "#000000", title: t("onBlack") }].map(({ bg, title }) => {
+              const report = contrastReport(color.hex, bg)
+              const result = report.aaaNormal ? label("일반 글자 AAA", "AAA text")
+                : report.aaNormal ? label("일반 글자 AA", "AA text")
+                : report.aaLarge ? label("큰 글자만 AA", "AA large only")
+                : label("대비 부족", "Low contrast")
+              return <div key={bg}>
+                {/* The specimen can disappear by design. Keep the result outside the sample. */}
+                <svg className="overview-aa" viewBox="0 0 96 88" style={{ background: bg }}
+                  role="img" aria-label={`${title} · ${color.hex} · ${label("글자 예시", "Text sample")}`}>
+                  <text x="48" y="55" textAnchor="middle" fill={color.hex}>Aa</text>
+                </svg>
+                <p>{title}<strong>{report.ratio.toFixed(2)} : 1</strong></p>
+                <span className="overview-result">{result}</span>
+              </div>
+            })}
+          </div>
+          <p className="overview-note">{isKo
+            ? <>이 색 위에는 <strong>{textColorName} 글자</strong>가 잘 보여요.</>
+            : <>Use <strong>{textColorName.toLowerCase()} text</strong> on this color.</>}</p>
         </>, undefined, "overview-contrast-card")}
         {analysisSection !== "formats" && renderCompactCard(t("cvdTitle"), <div className="overview-vision">{[{ hex: color.hex, name: t("cvdNormal") }, ...CVD_TYPES.map((type) => ({ hex: simulateColorBlindness(color.hex, type), name: t(`cvd.${type}`) }))].map((item, index) => <div key={index}><button type="button" className="overview-swatch" style={{ background: item.hex, height: 56 }} aria-label={`${label("색상 선택", "Select color")} ${item.name} ${item.hex}`} onClick={() => onSelectColor(item.hex)} /><p>{item.name}</p>{renderCompactCopy(item.hex, `overview-vision-${index}`, item.hex.toUpperCase())}</div>)}</div>, undefined, "overview-vision-card")}
         {analysisSection !== "formats" && renderCompactCard(label("색 계열 · 인상", "Color family & impression"), <>
@@ -468,7 +522,7 @@ export function ColorLabTools({ hex, mode, onSelectColor, onAddColors, overview 
               </div>
             })}
           </div>
-          <p className="text-sm">{t("bestText")} <span className="font-semibold">{textColor === "#FFFFFF" ? t("white") : t("black")}</span></p>
+          <p className="text-sm">{t("bestText")} <span className="font-semibold">{textColorName}</span></p>
           <p className="max-w-2xl text-xs leading-relaxed text-muted-foreground">{t("contrastHint")}</p>
         </ToolSection>
       )}

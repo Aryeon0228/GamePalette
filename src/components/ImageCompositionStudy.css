@@ -1,7 +1,7 @@
 /* Image composition: a source toolbar, then one card with the framed image beside its controls. */
 .image-composition-study { min-width: 0; color: var(--k9); }
 .image-composition-study button {
-  display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 40px; padding: 0 16px;
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; padding: 0 16px;
   border: 0; border-radius: 8px; background: var(--k2); color: var(--k9); font-size: 14px; line-height: 1.35;
   transition: background-color .15s, color .15s;
 }
@@ -17,13 +17,12 @@
 /* A group of choices sits in a black well, like every "pick one" in the labs. */
 .ics-buttons[role=group] { flex-wrap: nowrap; gap: 2px; width: fit-content; max-width: 100%; padding: 3px; overflow-x: auto; border-radius: 8px; background: var(--k0); scrollbar-width: none; }
 .ics-buttons[role=group]::-webkit-scrollbar { display: none; }
-.image-composition-study .ics-buttons[role=group] button { flex-shrink: 0; min-height: 34px; padding: 0 14px; background: transparent; color: var(--k6); white-space: nowrap; }
+.image-composition-study .ics-buttons[role=group] button { flex-shrink: 0; min-height: 44px; padding: 0 12px; background: transparent; color: var(--k6); white-space: nowrap; }
 .image-composition-study .ics-buttons[role=group] button:hover { background: transparent; color: var(--k10); }
 .image-composition-study .ics-buttons[role=group] button[aria-pressed=true] { background: var(--k10); color: var(--k0); }
 .ics-source .ics-buttons[role=group] { background: var(--k1); }
 
-.ics-layout { display: grid; grid-template-columns: minmax(0, 1fr) 290px; align-items: start; gap: 12px 20px; padding: 12px; border-radius: var(--co-radius); background: var(--k1); }
-.ics-visual { position: sticky; top: calc(var(--lab-header-height, 52px) + 72px); z-index: 2; min-width: 0; padding-bottom: 4px; background: var(--k1); }
+.ics-layout { display: grid; grid-template-columns: minmax(0, 1fr) var(--co-side); align-items: start; gap: 12px 24px; padding: 16px; border-radius: var(--co-radius); background: var(--k1); }
 .ics-preview-toolbar { margin: 0 4px 12px; }
 .ics-stage { --ics-frame-height: clamp(194px, calc(100svh - 356px), 394px); display: flex; align-items: center; justify-content: center; min-height: calc(var(--ics-frame-height) + 26px); padding: 12px; border-radius: var(--co-radius-m); background: var(--k0); }
 .ics-frame { position: relative; flex-shrink: 0; overflow: hidden; background: #fff; }
@@ -38,7 +37,6 @@
 .ics-guide-spiral .ics-guide-line { stroke-width: 1.8px; }
 .ics-area { margin: 12px 4px 0; color: var(--k6); font-size: 12px; line-height: 1.6; font-variant-numeric: tabular-nums; }
 .ics-area b { color: var(--k10); font-family: var(--f-mono); font-weight: 400; }
-.image-composition-study .ics-note { margin: 8px 4px 0; color: var(--k5); font-size: 13px; line-height: 1.7; }
 
 .ics-controls { display: grid; gap: 16px; padding: 4px 8px 8px 0; }
 .ics-controls fieldset { min-width: 0; margin: 0; padding: 12px 0 0; border: 0; border-top: 1px solid var(--k2); }
@@ -50,7 +48,8 @@
 .ics-range output { color: var(--k10); font-size: 14px; }
 .ics-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .ics-buttons.ics-ratios { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); width: auto; border-radius: var(--co-radius-m); }
-.image-composition-study .ics-ratios button { padding: 0 4px; font-family: var(--f-mono); }
+.image-composition-study .ics-ratios[role=group] button { padding: 0 2px; font-family: var(--f-mono); white-space: normal; }
+.ics-ratios button:last-child { grid-column: span 2; }
 /* Guides stack, so each is its own toggle pill rather than one of a set. */
 .ics-guide-choices[role=group] { display: flex; flex-wrap: wrap; gap: 6px; width: auto; padding: 0; overflow: visible; background: transparent; }
 .image-composition-study .ics-guide-choices[role=group] button { flex: 1 0 auto; background: var(--k2); color: var(--k9); }
@@ -62,11 +61,15 @@
 .ics-explanation > div { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 24px; padding-bottom: 8px; }
 .ics-explanation p { margin: 4px 0; }
 
-@media (max-width: 999px) { .ics-layout { grid-template-columns: minmax(0, 1fr) 260px; gap: 12px 16px; } }
+@media (max-width: 999px) { .ics-layout { gap: 16px; padding: 12px; } }
 @media (max-width: 759px) {
-  .ics-layout { grid-template-columns: minmax(0, 1fr); gap: 16px; padding: 8px; border-radius: 18px; }
-  .ics-visual { position: static; }
-  .ics-stage { --ics-frame-height: min(200px, 28svh); min-height: 0; padding: 8px; border-radius: 12px; }
+  .ics-layout { grid-template-columns: minmax(0, 1fr); gap: 16px; padding: 8px; border-radius: 10px; }
+  .ics-preview-toolbar { margin: 0 0 8px; }
+  .ics-preview-toolbar > span, .ics-area > span:first-child { display: none; }
+  .ics-preview-toolbar .ics-buttons { width: 100%; }
+  .ics-preview-toolbar button { flex: 1; }
+  .ics-area { margin-top: 6px; justify-content: center; font-size: 13px; }
+  .ics-stage { --ics-frame-height: min(200px, 28svh); min-height: 0; padding: 8px; border-radius: 8px; }
   .ics-toolbar { gap: 8px; }
   .ics-toolbar > .ics-buttons { width: 100%; }
   .ics-toolbar > .ics-buttons button { flex: 1; }
@@ -74,12 +77,10 @@
   .ics-controls fieldset:first-child { padding-top: 12px; border-top: 1px solid var(--k2); }
   .ics-pair { grid-template-columns: minmax(0, 1fr); gap: 0; }
   .ics-spiral-controls .ics-pair { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
-  .ics-explanation { padding: 4px 20px 12px; border-radius: 18px; }
+  .ics-explanation { padding: 4px 20px 12px; border-radius: 10px; }
   .ics-explanation > div { grid-template-columns: minmax(0, 1fr); }
 }
 @media (pointer: coarse), (max-width: 600px) {
-  .image-composition-study button { min-height: 44px; }
-  .image-composition-study .ics-buttons[role=group] button { min-height: 40px; }
   .ics-range input { height: 40px; }
 }
 @media (prefers-reduced-motion: reduce) { .image-composition-study button { transition: none; } }

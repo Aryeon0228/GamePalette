@@ -22,7 +22,7 @@ export function Footer() {
         <LocaleSwitcher />
         {!isComposition && <a href={MOBILE_APP_URL} target="_blank" rel="noopener noreferrer">Pixel Paw for iOS ↗</a>}
         <a href="mailto:cloudysnowyday@gmail.com">{isKorean ? "문의" : "Contact"}</a>
-        <a href="https://studio-penumbra.com/#lab">Back to Lab ↗</a>
+        <a href="https://studio-penumbra.com/#lab-experiments">{isKorean ? "모든 Lab ↗" : "All labs ↗"}</a>
       </div>
     </footer>
   )

@@ -1,5 +1,6 @@
 "use client"
 
+import { useEffect, useState } from "react"
 import { useLocale } from "next-intl"
 import { useCompositionState } from "@/stores/compositionSessionStore"
 import { CompositionArrangementStudy } from "@/components/CompositionArrangementStudy"
@@ -11,33 +12,39 @@ export function CompositionLabWorkspace() {
   const t = (kr: string, en: string) => ko ? kr : en
   const [imageUrl, setImageUrl] = useCompositionState("imageUrl")
 
+  const [inImage, setInImage] = useState(false)
+
+  useEffect(() => {
+    const image = document.getElementById("composition-image")
+    if (!image) return
+    const update = () => setInImage(image.getBoundingClientRect().top <= Math.max(144, window.innerHeight * 0.33))
+    update()
+    window.addEventListener("scroll", update, { passive: true })
+    window.addEventListener("resize", update)
+    return () => {
+      window.removeEventListener("scroll", update)
+      window.removeEventListener("resize", update)
+    }
+  }, [])
+
   return (
     <div className="composition-lab" data-lab="composition">
       <header className="composition-heading">
-        <div>
-          <p className="composition-eyebrow"><a href="https://studio-penumbra.com/#lab">Lab</a></p>
-          <h1>Composition <b>Lab</b></h1>
-        </div>
-        <p>{t("같은 물건, 다른 배치.", "Same objects, different arrangements.")}<br /> {t("무엇이 먼저 보이는지 비교해보세요.", "Compare what catches your eye first.")}</p>
+        <h1>Composition <b>Lab</b></h1>
       </header>
 
       <nav className="composition-jumps" aria-label={t("구도 실험 바로가기", "Jump to composition experiments")}>
-        <a href="#composition-arrange">{t("물건 배치", "Object arrangement")}</a>
-        <a href="#composition-image">{t("이미지 · 명암 덩어리", "Image & value masses")}</a>
+        <a href="#composition-arrange" aria-current={inImage ? undefined : "location"}>{t("물건 배치", "Arrange objects")}</a>
+        <a href="#composition-image" aria-current={inImage ? "location" : undefined}>{t("이미지와 명암", "Image & values")}</a>
       </nav>
 
       <section id="composition-arrange" tabIndex={-1} className="composition-section" aria-labelledby="arrangement-heading">
-        <div className="composition-section-heading">
-          <h2 id="arrangement-heading">{t("물건 배치", "Object arrangement")}</h2>
-        </div>
+        <h2 id="arrangement-heading" className="sr-only">{t("물건 배치", "Arrange objects")}</h2>
         <CompositionArrangementStudy />
       </section>
 
       <section id="composition-image" tabIndex={-1} className="composition-section" aria-labelledby="image-composition-heading">
-        <div className="composition-section-heading">
-          <h2 id="image-composition-heading">{t("이미지 · 명암 덩어리", "Image & value masses")}</h2>
-          <p>{t("내 이미지의 덩어리와 여백을 나누고, 구도 선을 겹쳐보세요.", "Inspect masses and negative space, then layer guides over your image.")}</p>
-        </div>
+        <h2 id="image-composition-heading">{t("흑백으로 나눠도 같은 곳에 시선이 갈까요?", "Does your eye land in the same place in black and white?")}</h2>
         <ImageCompositionStudy imageUrl={imageUrl} onImageLoad={setImageUrl} />
       </section>
 

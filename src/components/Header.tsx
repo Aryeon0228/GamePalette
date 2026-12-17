@@ -18,11 +18,13 @@ const labs = [
   { label: "Color Lab", href: "/" },
   { label: "Light Lab", href: `${STUDIO_URL}/lighting-lab.html` },
   { label: "Focus Lab", href: `${STUDIO_URL}/focus-lab.html` },
-  { label: "Material Lab", href: `${STUDIO_URL}/brdf-viewer.html` },
+  { label: "Shader Lab", href: `${STUDIO_URL}/shader-lab.html` },
+  { label: "PBR Lab", href: `${STUDIO_URL}/brdf-viewer.html` },
   { label: "UV Lab", href: `${STUDIO_URL}/uv-lab.html` },
   { label: "Interior Lab", href: `${STUDIO_URL}/interior-mapping.html` },
   { label: "Composition Lab", href: "/composition" },
   { label: "UI/UX Lab", href: `${STUDIO_URL}/uiux-lab.html` },
+  { label: "Game Feel Lab", href: `${STUDIO_URL}/impact-lab.html` },
 ]
 
 export function Header() {
@@ -153,6 +155,7 @@ export function Header() {
             if (href.startsWith("/")) router.push(href)
             else window.location.assign(href)
           }}>
+            <option value={`${STUDIO_URL}/#lab-experiments`}>{isKorean ? "모든 Lab" : "All labs"}</option>
             {labs.map((lab) => <option key={lab.href} value={lab.href}>{lab.label}</option>)}
           </select>
         </label>

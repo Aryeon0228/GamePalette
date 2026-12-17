@@ -61,16 +61,11 @@ export function CompositionArrangementStudy() {
   const { objects, preset, savedObjects } = studies[lesson]
   const selected = objects.find(object => object.id === selectedId)!
   const names: Record<ObjectId, string> = { box: t("상자", "Box"), cup: t("컵", "Cup"), pencil: t("연필", "Pencil"), disc: t("원형", "Disc") }
-  const titles: Record<Lesson, string> = { scale: t("크기 차이", "Size contrast"), space: t("간격과 여백", "Spacing & space"), direction: t("방향과 겹침", "Direction & overlap") }
-  const intros: Record<Lesson, string> = {
-    scale: t("하나의 크기를 바꾸며, 먼저 보이는 물건이 달라지는지 살펴보세요.", "Resize one object and notice whether the first thing you see changes."),
-    space: t("가까이 묶을 물건과 떨어뜨릴 물건을 정하고, 남은 여백을 보세요.", "Choose which objects to group or separate, then look at the space left between them."),
-    direction: t("물건을 기울이고 겹쳐서, 시선의 흐름과 앞뒤 관계를 바꿔보세요.", "Rotate and overlap objects to explore visual flow and which shape appears in front."),
-  }
+  const titles: Record<Lesson, string> = { scale: t("크기 차이", "Size"), space: t("간격과 여백", "Spacing"), direction: t("방향과 겹침", "Overlap") }
   const questions: Record<Lesson, string> = {
-    scale: t("가장 큰 물건과 가장 먼저 보이는 물건이 같나요? 작은 물건을 더 키우면 무엇이 달라지나요?", "Is the largest object also the first you notice? What changes when you enlarge a smaller one?"),
-    space: t("어떤 물건이 한 묶음으로 보이나요? 물건 사이와 화면 가장자리에 남은 빈 모양도 비교해보세요.", "Which objects read as a group? Compare the empty shapes between objects and around the frame."),
-    direction: t("연필 끝은 어디를 향하나요? 앞뒤를 바꾼 뒤에도 컵과 상자의 형태가 잘 보이나요?", "Where does the pencil point? After changing the order, can you still recognize the cup and box?"),
+    scale: t("컵을 키우면 상자보다 먼저 보일까요?", "Will a larger cup catch your eye before the box?"),
+    space: t("어디까지 가까워야 한 묶음으로 보일까요?", "How close do objects need to be to form a group?"),
+    direction: t("연필을 돌리면 시선이 어디로 갈까요?", "Where does your eye go as you turn the pencil?"),
   }
   const presetNames: Record<Lesson, [string, string]> = {
     scale: [t("비슷한 덩어리", "Similar masses"), t("크기 대비", "Size contrast")],
@@ -95,6 +90,7 @@ export function CompositionArrangementStudy() {
   function changeLesson(next: Lesson) {
     endDrag()
     setLesson(next)
+    if (lesson !== next && next !== "space") setSelectedId(next === "direction" ? "pencil" : "cup")
   }
 
   function editObject(id: ObjectId, change: Partial<ArrangementObject> | ((object: ArrangementObject) => ArrangementObject)) {
@@ -165,7 +161,7 @@ export function CompositionArrangementStudy() {
   }
 
   const range = (label: string, value: number, min: number, max: number, change: (value: number) => void, unit = "%") => <label className="cas-range">
-    <span>{label}<output>{value}{unit}</output></span>
+    <span>{names[selectedId]} {label}<output>{value}{unit}</output></span>
     <input type="range" min={min} max={max} value={value} aria-label={`${names[selectedId]} · ${label}`} onChange={event => change(Number(event.target.value))} />
   </label>
 
@@ -182,15 +178,9 @@ export function CompositionArrangementStudy() {
     </div>
 
     <div role="tabpanel" id={`${uid}-panel`} aria-labelledby={`${uid}-tab-${lesson}`} className="cas-panel">
-      <p className="cas-intro">{intros[lesson]}</p>
+      <h3 className="cas-question">{questions[lesson]}</h3>
       <div className="cas-layout">
         <div className="cas-visual">
-          <div className="cas-stage-toolbar">
-            <div className="cas-view-actions">
-              <button type="button" aria-pressed={silhouette} onClick={() => setSilhouette(value => !value)}>{t("실루엣으로 보기", "Silhouette view")}</button>
-              <button type="button" aria-pressed={!showSelection} onClick={() => { endDrag(); setShowSelection(value => !value) }}>{showSelection ? t("선택 표시 숨기기", "Hide selection marks") : t("선택 표시 보기", "Show selection marks")}</button>
-            </div>
-          </div>
           <div className="cas-stage">
             <svg ref={svgRef} viewBox={`0 0 ${WIDTH} ${HEIGHT}`} role="group" aria-label={t("물건 네 개를 옮길 수 있는 구도 프레임", "Composition frame with four movable objects")} aria-describedby={`${uid}-help`} onPointerMove={moveDrag} onPointerUp={event => endDrag(event.pointerId)} onPointerCancel={event => endDrag(event.pointerId)} onLostPointerCapture={event => endDrag(event.pointerId)}>
               <path className="cas-frame-marks" d="M16 34V16H34M666 16H684V34M684 396V414H666M34 414H16V396" />
@@ -204,36 +194,36 @@ export function CompositionArrangementStudy() {
               })}
             </svg>
           </div>
-          <p id={`${uid}-help`} className="cas-help">{t("물건을 드래그하거나, 선택 후 방향키로 이동 · Shift로 크게 이동", "Drag objects, or select and use arrow keys · Hold Shift for larger steps")}</p>
-          <div className="cas-question"><span>Q.</span><p>{questions[lesson]}</p></div>
         </div>
 
         <div className="cas-controls">
-          <fieldset className="cas-comparison"><legend>{t("예시 배치 불러오기", "Try example arrangements")}</legend>
-            <div className="cas-presets">{([0, 1] as const).map(value => <button key={value} type="button" aria-pressed={preset === value} onClick={() => applyPreset(value)}><span>{value === 0 ? "A" : "B"}</span>{presetNames[lesson][value]}</button>)}</div>
-            <p>{savedObjects ? t("직접 바꾼 배치를 보관했어요. 비교 후 아래 버튼으로 돌아가세요.", "Your arrangement is kept. Use the button below to restore it after comparing.") : t("A와 B를 비교해 보세요. 물건을 직접 옮긴 뒤 예시를 고르면 내 배치도 보관돼요.", "Compare A and B. If you edit an arrangement, it is kept when you select an example.")}</p>
-            <button className="cas-restore" type="button" disabled={!savedObjects} onClick={restoreArrangement}>{t("내 배치로 돌아가기", "Return to my arrangement")}</button>
-          </fieldset>
-          <fieldset className="cas-object-controls"><legend>{t("물건 선택", "Select an object")}</legend>
+          <fieldset className="cas-object-controls"><legend className="sr-only">{t("물건 선택", "Select an object")}</legend>
             <div className="cas-object-picker" role="group" aria-label={t("조절할 물건", "Object to adjust")}>
               {OBJECTS.map(id => <button key={id} type="button" aria-pressed={selectedId === id} onClick={() => setSelectedId(id)} onKeyDown={event => moveWithKeyboard(event, id)}>{names[id]}</button>)}
             </div>
-            <div className="cas-selected-title" role="status"><span>{names[selectedId]}</span><span>{t("아래에서 조절", "Adjust below")}</span></div>
             {lesson === "scale" && <>
               {range(t("크기", "Scale"), Math.round(selected.scale * 100), 45, 185, value => editObject(selectedId, { scale: value / 100 }))}
-              <p>{t("실루엣으로 바꿔 면적의 차이도 비교해보세요. 서로 다른 모양은 같은 배율에서도 다르게 보여요.", "Try the silhouette view to compare areas. Different shapes can feel different at the same scale.")}</p>
             </>}
             {lesson === "space" && <>
               {range(t("가로 위치", "Horizontal position"), Math.round(selected.x / WIDTH * 100), 0, 100, value => editObject(selectedId, { x: value / 100 * WIDTH }))}
               {range(t("세로 위치", "Vertical position"), Math.round(selected.y / HEIGHT * 100), 0, 100, value => editObject(selectedId, { y: value / 100 * HEIGHT }))}
-              <p>{t("가까운 것끼리 모은 뒤 하나만 떨어뜨려보세요. 가장자리의 여백도 함께 달라져요.", "Group some objects, then move one away. Notice how the margins change too.")}</p>
             </>}
             {lesson === "direction" && <>
               {range(t("회전", "Rotation"), selected.angle, -180, 180, value => editObject(selectedId, { angle: value }), "°")}
               <div className="cas-order"><button type="button" disabled={objects[objects.length - 1].id === selectedId} onClick={() => changeOrder(true)}>{t("맨 앞으로", "To front")}</button><button type="button" disabled={objects[0].id === selectedId} onClick={() => changeOrder(false)}>{t("맨 뒤로", "To back")}</button></div>
-              <p>{t("드래그로 겹친 뒤 앞뒤를 바꿔보세요. 원형처럼 돌려도 외곽이 같은 모양도 있어요.", "Overlap objects, then change their order. A disc keeps the same outline when rotated.")}</p>
             </>}
           </fieldset>
+          <fieldset className="cas-comparison"><legend>{t("예시 비교", "Compare examples")}</legend>
+            <div className="cas-presets">{([0, 1] as const).map(value => <button key={value} type="button" aria-pressed={preset === value} onClick={() => applyPreset(value)}><span>{value === 0 ? "A" : "B"}</span>{presetNames[lesson][value]}</button>)}</div>
+            {savedObjects && <button className="cas-restore" type="button" onClick={restoreArrangement}>{t("내 배치로 돌아가기", "Return to my arrangement")}</button>}
+          </fieldset>
+          <fieldset className="cas-view"><legend>{t("보기", "View")}</legend>
+            <div className="cas-view-actions">
+              <button type="button" aria-pressed={silhouette} onClick={() => setSilhouette(value => !value)}>{t("실루엣", "Silhouette")}</button>
+              <button type="button" aria-pressed={!showSelection} onClick={() => { endDrag(); setShowSelection(value => !value) }}>{showSelection ? t("선택 표시 숨기기", "Hide selection") : t("선택 표시 보기", "Show selection")}</button>
+            </div>
+          </fieldset>
+          <p id={`${uid}-help`} className="cas-help">{t("물건을 끌거나 방향키로 옮겨보세요.", "Drag objects or use the arrow keys.")} <span>{t("Shift와 방향키를 함께 누르면 더 멀리 이동해요.", "Hold Shift for larger steps.")}</span></p>
           <button className="cas-reset" type="button" onClick={() => { endDrag(); setStudies(current => ({ ...current, [lesson]: initialStudy(lesson) })) }}>{t("이 주제 초기화", "Reset this lesson")}</button>
         </div>
       </div>

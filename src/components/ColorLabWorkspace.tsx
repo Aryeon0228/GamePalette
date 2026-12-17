@@ -29,12 +29,20 @@ import "@/app/color-lab.css"
 
 // Keep every tool group in the page flow; the sticky menu is a shortcut to each section.
 type ToolSectionId = "analyze" | "combine" | "shade" | "image" | "study"
+type ShortcutId = ToolSectionId | "workspace"
 const TOOL_SECTIONS: Array<{ id: ToolSectionId; panel: string; ko: string; en: string; koNote: string; enNote: string }> = [
   { id: "analyze", panel: "color-analyze", ko: "분석", en: "Analyze", koNote: "현재 색의 값, 대비, 색각 차이, 인상을 봅니다.", enNote: "Values, contrast, color vision and impression of the current color." },
   { id: "combine", panel: "color-compose", ko: "배색", en: "Combine", koNote: "현재 색과 함께 쓸 색을 만듭니다.", enNote: "Make colors to use with the current color." },
   { id: "shade", panel: "color-shade", ko: "명암", en: "Shade", koNote: "현재 색으로 밝고 어두운 단계를 만듭니다.", enNote: "Make light and dark steps from the current color." },
   { id: "image", panel: "color-image", ko: "이미지", en: "Image", koNote: "올린 이미지의 색 면적과 밝기 분포를 봅니다.", enNote: "Color areas and brightness across the uploaded image." },
   { id: "study", panel: "color-study", ko: "실험", en: "Experiment", koNote: "색값, 주변색, 조명을 바꾸며 보이는 색을 비교합니다.", enNote: "Compare how values, surroundings and light change what you see." },
+]
+const SHORT_NAMES: Record<ShortcutId, string> = {
+  workspace: "Color", analyze: "Info", combine: "Mix", shade: "Shade", image: "Image", study: "Study",
+}
+const SHORTCUTS = [
+  { id: "workspace", panel: "color-workspace", ko: "색 선택", en: "Color" } as const,
+  ...TOOL_SECTIONS,
 ]
 // Older deep links still lead to the same tools, with an empty-image fallback.
 const SECTION_FOR_ANCHOR: Record<string, ToolSectionId> = {
@@ -94,8 +102,8 @@ export function ColorLabWorkspace() {
   const copiedTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const [exportOpen, setExportOpen] = useState(false)
   const [busy, setBusy] = useState(false)
-  const [activeSection, setActiveSection] = useState<ToolSectionId>("analyze")
-  const sectionLinks = useRef<Partial<Record<ToolSectionId, HTMLAnchorElement | null>>>({})
+  const [activeSection, setActiveSection] = useState<ShortcutId>("workspace")
+  const sectionLinks = useRef<Partial<Record<ShortcutId, HTMLAnchorElement | null>>>({})
   // The image stage grows with the viewport, like the stages of the other labs.
   const [stageHeight, setStageHeight] = useState(240)
   useEffect(() => {
@@ -205,7 +213,7 @@ export function ColorLabWorkspace() {
 
   // Follow section positions, not clicks, so wheel/touch scrolling updates the menu too.
   useEffect(() => {
-    const sections = TOOL_SECTIONS.map(item => ({ ...item, element: document.getElementById(item.panel)! }))
+    const sections = SHORTCUTS.map(item => ({ ...item, element: document.getElementById(item.panel)! }))
     let frame = 0
     const update = () => {
       frame = 0
@@ -427,8 +435,8 @@ export function ColorLabWorkspace() {
   }
 
   const currentPaletteForExport = palette?.colors.length ? { ...palette, sourceImageUrl: store.sourceImageUrl || palette.sourceImageUrl } : null
-  const originText = colorOrigin === "random" ? label("시작용 랜덤 색", "Random start")
-    : colorOrigin === "pixel" ? label("이미지에서 피킹", "Picked from image")
+  const originText = colorOrigin === "random" ? label("무작위 색", "Random color")
+    : colorOrigin === "pixel" ? label("이미지에서 선택", "From the image")
     : colorOrigin === "palette" ? label("팔레트에서 선택", "From the palette")
     : label("직접 고른 색", "Chosen color")
 
@@ -489,15 +497,57 @@ export function ColorLabWorkspace() {
   return (
     <section className="color-lab" data-lab="color">
       <header className="cl-title">
-        <p className="cl-eyebrow"><a href="https://studio-penumbra.com/#lab">Lab</a></p>
         <h1>Color <b>Lab</b></h1>
-        <p className="cl-lede">{label("이미지에서 팔레트를 만들고, 한 색을 골라 분석부터 명암까지 살펴봅니다.", "Build a palette from an image, then study one color from values to shading.")}</p>
       </header>
+      <div className="cl-tabbar">
+        <nav className="cl-tabs" aria-label={label("도구 바로가기", "Tool shortcuts")}>
+          {SHORTCUTS.map(item => <a key={item.id} ref={element => { sectionLinks.current[item.id] = element }} href={`#${item.panel}`} aria-current={activeSection === item.id ? "location" : undefined}>
+            {ko ? item.ko : <><span className="cl-long-name">{item.en}</span><span className="cl-short-name">{SHORT_NAMES[item.id]}</span></>}
+          </a>)}
+        </nav>
+        <label className="cl-current-chip" title={label("현재 색", "Current color")}><input type="color" aria-label={label("빠른 색 선택", "Quick color picker")} value={activeHex} onChange={event => selectColor(event.target.value)}/><code>{activeHex}</code></label>
+      </div>
 
-      <div className="cl-workspace">
+      <div id="color-workspace" tabIndex={-1} className="cl-workspace">
+        <aside id="color-explore" tabIndex={-1} className="cl-card cl-current" aria-labelledby="cl-current-title" aria-busy={!ready}>
+          <header className="cl-card-head">
+            <h2 id="cl-current-title" className="cl-label">{label("현재 색", "Current color")}</h2>
+            <span className="cl-meta">{originText}</span>
+          </header>
+          <div className="cl-color-choice">
+            <label className="cl-swatch-label">
+              <span aria-hidden="true">{label("색 고르기", "Pick color")}</span>
+              <input className="cl-current-swatch" type="color" aria-label={label("현재 색 고르기", "Pick the current color")} value={activeHex} onChange={event => selectColor(event.target.value)} />
+            </label>
+            <div className="cl-color-info">
+              <div className="cl-hex-row">
+                <form onSubmit={event => { event.preventDefault(); commitHex() }}><label className="sr-only" htmlFor="selected-color-hex">{label("현재 색 HEX", "Current color HEX")}</label><input id="selected-color-hex" className="cl-hex" aria-invalid={hexError} value={hexInput} onChange={event => setHexInput(event.target.value)} onBlur={commitHex} maxLength={7} spellCheck={false} /></form>
+                <button type="button" className="cl-icon" onClick={() => void copy(activeHex, "hex")} aria-label={label("HEX 복사", "Copy HEX")} title={label("HEX 복사", "Copy HEX")}>{copied === "hex" ? <Check size={16}/> : <Copy size={16}/>}</button>
+              </div>
+              {hexError && <p className="cl-error" role="alert">{label("HEX는 #A8B5A2처럼 3자리 또는 6자리로 입력해주세요.", "Enter a 3- or 6-digit HEX, such as #A8B5A2.")}</p>}
+              <p className="cl-name"><strong>{ta(`family.${hueFamily(current)}`)}</strong><span>{ta(`temp.${colorTemperature(current)}`)}</span></p>
+            </div>
+          </div>
+          <div className="cl-add-row">
+            <button type="button" className="cl-btn cl-btn-primary" disabled={!ready || busy} onClick={() => addColors([activeHex])}>
+              <Plus size={16} aria-hidden="true"/>{label("팔레트에 추가", "Add to palette")}
+            </button>
+            {colors.length > 0 && <a href="#color-edit" className="cl-btn">{label("팔레트 보기", "Palette")} · {colors.length}</a>}
+          </div>
+          <div className="cl-round-actions">
+            <button type="button" onClick={() => selectColor(randomHex(), undefined, "random")}><span aria-hidden="true"><Shuffle size={18}/></span>{label("다른 색", "Random")}</button>
+            {canEyedrop && <button type="button" onClick={eyedrop}><span aria-hidden="true"><Pipette size={18}/></span>{label("스포이트", "Eyedropper")}</button>}
+            <button type="button" aria-pressed={kept} onClick={() => savedColors.toggle(activeHex)} aria-label={kept ? label("보관한 색에서 빼기", "Remove from kept colors") : label("현재 색 보관", "Keep the current color")}><span aria-hidden="true"><Star size={18} fill={kept ? "currentColor" : "none"}/></span>{kept ? label("보관됨", "Kept") : label("보관", "Keep")}</button>
+          </div>
+          {savedColors.colors.length > 0 && <div className="cl-kept">
+            <h3 className="cl-label">{label("보관한 색", "Kept colors")}</h3>
+            <div className="favorite-colors">{savedColors.colors.map(hex => <button key={hex} type="button" title={hex} aria-label={`${label("색 선택", "Select color")} ${hex}`} aria-pressed={hex === activeHex.toUpperCase()} style={{ background: hex }} onClick={() => selectColor(hex)}/>)}</div>
+          </div>}
+        </aside>
+
         <section id="color-import" tabIndex={-1} className="cl-card cl-source" aria-labelledby="cl-source-title">
           <header className="cl-card-head">
-            <h2 id="cl-source-title" className="cl-label">{label("이미지", "Image")}</h2>
+            <h2 id="cl-source-title" className="cl-label">{label("이미지에서 색 추출", "Extract from an image")}</h2>
             {hasImage && <div className="cl-head-tools">
               <div className="cl-seg" role="group" aria-label={label("이미지에서 색을 고르는 방식", "How to take colors from the image")}>
                 <button type="button" aria-pressed={imageMode === "extract"} onClick={() => setImageMode("extract")}>{label("영역 추출", "Extract")}</button>
@@ -547,51 +597,16 @@ export function ColorLabWorkspace() {
               <h3 className="cl-label">{label("최근 저장", "Recently saved")}</h3>
               <div className="saved-palette-row">{store.savedPalettes.slice(-4).reverse().map(item => <Link key={item.id} href={`/palette/${item.id}`} className="saved-palette-card"><div>{item.colors.map((color, index) => <span key={index} style={{ background: color.hex }}/>)}</div><p>{item.name}<span>{item.colors.length}</span></p></Link>)}</div>
             </div>}
-          </> : <div className="cl-empty-palette" role="status">
-            <p>{busy ? label("이미지 색 추출 중…", "Extracting colors from your image.") : label("팔레트에 담긴 색 없음", "Your palette is empty.")}</p>
-            <span>{label("이미지에서 색을 추출하거나 현재 색을 추가하세요.", "Extract colors from an image, or start with the current color.")}</span>
-            <button type="button" className="cl-btn cl-btn-primary" disabled={!ready || busy} onClick={() => addColors([activeHex])}><span className="cl-chip-dot" style={{ backgroundColor: activeHex }} aria-hidden="true"/>{label("현재 색 추가", "Start with the current color")}</button>
-          </div>}
+          </> : <p className="cl-empty-palette" role="status">
+            {busy ? label("이미지 색 추출 중…", "Extracting colors…") : label("직접 추가하거나 이미지에서 추출한 색이 여기에 모여요.", "Colors you add or extract will appear here.")}
+          </p>}
         </section>
-
-        <aside id="color-explore" tabIndex={-1} className="cl-card cl-current" aria-labelledby="cl-current-title" aria-busy={!ready}>
-          <header className="cl-card-head">
-            <h2 id="cl-current-title" className="cl-label">{label("현재 색", "Current color")}</h2>
-            <span className="cl-meta">{originText}</span>
-          </header>
-          <input className="cl-current-swatch" type="color" aria-label={label("현재 색 고르기", "Pick the current color")} value={activeHex} onChange={event => selectColor(event.target.value)} />
-          <div className="cl-hex-row">
-            <form onSubmit={event => { event.preventDefault(); commitHex() }}><label className="sr-only" htmlFor="selected-color-hex">{label("현재 색 HEX", "Current color HEX")}</label><input id="selected-color-hex" className="cl-hex" aria-invalid={hexError} value={hexInput} onChange={event => setHexInput(event.target.value)} onBlur={commitHex} maxLength={7} spellCheck={false} /></form>
-            <button type="button" className="cl-icon" onClick={() => void copy(activeHex, "hex")} aria-label={label("HEX 복사", "Copy HEX")} title={label("HEX 복사", "Copy HEX")}>{copied === "hex" ? <Check size={16}/> : <Copy size={16}/>}</button>
-          </div>
-          {hexError && <p className="cl-error" role="alert">{label("HEX는 #A8B5A2처럼 3자리 또는 6자리로 입력해주세요.", "Enter a 3- or 6-digit HEX, such as #A8B5A2.")}</p>}
-          <p className="cl-name"><strong>{ta(`family.${hueFamily(current)}`)}</strong><span>{ta(`temp.${colorTemperature(current)}`)}</span></p>
-
-          <div className="cl-round-actions">
-            <button type="button" onClick={() => selectColor(randomHex(), undefined, "random")}><span aria-hidden="true"><Shuffle size={18}/></span>{label("랜덤", "Random")}</button>
-            {canEyedrop && <button type="button" onClick={eyedrop}><span aria-hidden="true"><Pipette size={18}/></span>{label("스포이트", "Eyedropper")}</button>}
-            <button type="button" disabled={!ready || busy} onClick={() => addColors([activeHex])} aria-label={label("현재 색을 팔레트에 추가", "Add the current color to the palette")}><span aria-hidden="true"><Plus size={18}/></span>{label("팔레트에", "To palette")}</button>
-            <button type="button" aria-pressed={kept} onClick={() => savedColors.toggle(activeHex)} aria-label={kept ? label("보관한 색에서 빼기", "Remove from kept colors") : label("현재 색 보관", "Keep the current color")}><span aria-hidden="true"><Star size={18} fill={kept ? "currentColor" : "none"}/></span>{kept ? label("보관됨", "Kept") : label("보관", "Keep")}</button>
-          </div>
-          <div className="cl-kept">
-            <h3 className="cl-label">{label("보관한 색", "Kept colors")}</h3>
-            {savedColors.colors.length ? <div className="favorite-colors">{savedColors.colors.map(hex => <button key={hex} type="button" title={hex} aria-label={`${label("색 선택", "Select color")} ${hex}`} aria-pressed={hex === activeHex.toUpperCase()} style={{ background: hex }} onClick={() => selectColor(hex)}/>)}</div>
-              : <p className="cl-note">{label("현재 색의 보관 버튼을 누르면 여기에 저장됩니다.", "Colors you keep gather here.")}</p>}
-          </div>
-        </aside>
       </div>
 
       <div className="cl-tools">
-        <p className="cl-tools-hint">{label("도구 바로가기", "Scroll through the tools below, or use the menu to jump to a section.")} <span aria-hidden="true">↓</span></p>
-        <div className="cl-tabbar">
-          <nav className="cl-tabs" aria-label={label("도구 바로가기", "Tool shortcuts")}>
-            {TOOL_SECTIONS.map(item => <a key={item.id} ref={element => { sectionLinks.current[item.id] = element }} href={`#${item.panel}`} aria-current={activeSection === item.id ? "location" : undefined}>{ko ? item.ko : item.en}</a>)}
-          </nav>
-          <label className="cl-current-chip" title={label("현재 색", "Current color")}><input type="color" aria-label={label("현재 색 고르기", "Pick the current color")} value={activeHex} onChange={event => selectColor(event.target.value)}/><code>{activeHex}</code></label>
-        </div>
-        {TOOL_SECTIONS.map((item, index) => <section key={item.id} id={item.panel} aria-labelledby={`cl-heading-${item.id}`} tabIndex={-1} className="cl-panel">
+        {TOOL_SECTIONS.map(item => <section key={item.id} id={item.panel} aria-labelledby={`cl-heading-${item.id}`} tabIndex={-1} className="cl-panel">
           <header className="cl-panel-heading">
-            <h2 id={`cl-heading-${item.id}`}><span aria-hidden="true">{String(index + 1).padStart(2, "0")}</span>{ko ? item.ko : item.en}</h2>
+            <h2 id={`cl-heading-${item.id}`}>{ko ? item.ko : item.en}</h2>
             <p className="cl-panel-note">{ko ? item.koNote : item.enNote}</p>
           </header>
           {panelContent(item.id)}

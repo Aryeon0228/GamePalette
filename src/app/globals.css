@@ -234,12 +234,13 @@ button[class*="bg-gradient-"] { background-image: none; background-color: #222; 
 .lab-development-status { margin-left: .5em; color: #b9a3e3; }
 .lab-picker { display: none; }
 /* Between tablet and wide desktop the lab list needs the room more than the brand text does. */
-@media (min-width: 641px) and (max-width: 1360px) {
+@media (min-width: 1200px) and (max-width: 1360px) {
   .wordmark > span:last-child { display: none; }
 }
-@media (max-width: 640px) {
+@media (max-width: 1199px) {
   .has-lab-picker .lab-navigation { display: none; }
   .lab-picker {
+    position: relative;
     display: flex;
     flex: 1;
     align-items: center;
@@ -249,18 +250,31 @@ button[class*="bg-gradient-"] { background-image: none; background-color: #222; 
     font: 400 12px/1.4 var(--f-ko);
   }
   .lab-picker > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .lab-picker::after {
+    content: "";
+    position: absolute;
+    right: 6px;
+    width: 7px;
+    height: 7px;
+    border: solid currentColor;
+    border-width: 0 1.5px 1.5px 0;
+    transform: translateY(-2px) rotate(45deg);
+    pointer-events: none;
+  }
   .lab-picker select {
+    -webkit-appearance: none;
+    appearance: none;
     flex: 1;
     width: 0;
     min-width: 0;
     min-height: 44px;
-    padding: 6px 0;
+    padding: 6px 24px 6px 0;
     border: 0;
     border-radius: 0;
     color: #eee;
     background: #000;
     color-scheme: dark;
-    font: 400 13px/1.4 var(--f-mono);
+    font: 400 16px/1.4 var(--f-lat);
     cursor: pointer;
   }
   .lab-picker select:focus-visible { outline: 2px solid #eee; outline-offset: 0; }
@@ -289,10 +303,13 @@ button[class*="bg-gradient-"] { background-image: none; background-color: #222; 
 .locale-switcher { font-family: var(--f-ko); }
 .locale-switcher button { min-height: 32px; }
 
-::-webkit-scrollbar { width: 8px; height: 8px; }
-::-webkit-scrollbar-track { background: #000; }
-::-webkit-scrollbar-thumb { background: #444; }
-::-webkit-scrollbar-thumb:hover { background: #666; }
+/* Keep native overlay scrollbars on touch screens. */
+@media (hover: hover) and (pointer: fine) {
+  ::-webkit-scrollbar { width: 8px; height: 8px; }
+  ::-webkit-scrollbar-track { background: #000; }
+  ::-webkit-scrollbar-thumb { background: #444; }
+  ::-webkit-scrollbar-thumb:hover { background: #666; }
+}
 
 @media (max-width: 999px) {
   .portfolio-footer { flex-direction: column; }

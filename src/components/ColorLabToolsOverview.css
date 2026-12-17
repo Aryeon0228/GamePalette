@@ -21,15 +21,15 @@
 /* Small actions: copy is a quiet text button; "add to palette" is a pill. */
 .overview-action {
   display: inline-flex; flex-shrink: 0; align-items: center; justify-content: center; gap: 6px;
-  min-height: 32px; padding: 0 10px; border: 0; border-radius: 999px; background: transparent;
+  min-height: 44px; padding: 0 10px; border: 0; border-radius: 8px; background: transparent;
   color: var(--k6); font-size: 12px; line-height: 1.2; white-space: nowrap;
 }
 .overview-action:hover { background: var(--k2); color: var(--k10); }
 .overview-action svg { width: 14px; height: 14px; flex-shrink: 0; }
-.overview-action.overview-add { min-height: 36px; padding: 0 14px; background: var(--k2); color: var(--k9); font-size: 14px; }
+.overview-action.overview-add { padding: 0 14px; background: var(--k2); color: var(--k9); font-size: 14px; }
 .overview-action.overview-add:hover { background: var(--k3); }
 /* Inside a strip (one row of several), adding stays a quiet text action. */
-.overview-strip-meta .overview-action.overview-add { min-height: 32px; padding: 0 10px; background: transparent; color: var(--k6); font-size: 12px; }
+.overview-strip-meta .overview-action.overview-add { padding: 0 10px; background: transparent; color: var(--k6); font-size: 12px; }
 .overview-strip-meta .overview-action.overview-add:hover { background: var(--k2); color: var(--k10); }
 
 /* Swatch strips: rounded only at their ends, so a strip reads as one object. */
@@ -64,26 +64,27 @@
 .overview-harmony-colors { display: grid; flex: 1; gap: 4px; min-width: 0; }
 .overview-harmony-colors > div { display: flex; align-items: center; justify-content: space-between; gap: 4px; }
 .overview-harmony-colors .overview-action { font-family: var(--f-ko); }
-.overview-harmony-pick { display: inline-flex; min-width: 0; align-items: center; gap: 10px; min-height: 36px; padding: 0; border: 0; background: none; color: var(--k6); font-size: 14px; }
+.overview-harmony-pick { display: inline-flex; min-width: 0; align-items: center; gap: 10px; min-height: 44px; padding: 0; border: 0; background: none; color: var(--k6); font-size: 14px; }
 .overview-harmony-pick:hover { color: var(--k10); }
 .overview-harmony-pick > span:first-child { display: block; flex-shrink: 0; width: 28px; height: 28px; border-radius: 50%; box-shadow: inset 0 0 0 1px var(--cl-edge, rgb(255 255 255 / .1)); }
 
-.overview-coldwarm { display: flex; gap: 20px; }
-.overview-coldwarm-map { flex-shrink: 0; width: 200px; }
+.overview-coldwarm { display: flex; flex-wrap: wrap; gap: 16px; }
+.overview-coldwarm-map { width: min(100%, 248px); margin-inline: auto; }
 .overview-axis { display: flex; justify-content: space-between; margin-bottom: 8px; color: var(--k5); font-size: 12px; }
-.overview-coldwarm-grid { display: grid; width: 200px; height: 200px; gap: 3px; }
-.overview-coldwarm-grid .overview-swatch { border-radius: 5px; }
+.overview-coldwarm-grid { display: grid; width: 100%; aspect-ratio: 1; gap: 2px; }
+.overview-coldwarm-grid .overview-swatch { position: relative; border-radius: 4px; }
+.overview-coldwarm-grid .overview-swatch:focus-visible { z-index: 1; outline: 2px solid #fff; outline-offset: 0; box-shadow: inset 0 0 0 2px #000; }
 .overview-coldwarm-grid .is-base { outline: 2px solid var(--k10); outline-offset: 1px; }
-.overview-coldwarm-controls { display: flex; flex: 1; flex-direction: column; align-items: flex-start; gap: 12px; min-width: 0; padding-top: 26px; }
+.overview-coldwarm-controls { display: flex; flex: 1 0 104px; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; min-width: 0; }
 .overview-coldwarm-controls > .overview-select { width: 100%; }
 .overview-coldwarm-controls > .overview-note { margin: 0; }
 .overview-coldwarm-controls > .overview-action { padding-left: 0; font-family: var(--f-ko); }
 
 /* Values of the current color. */
-.overview-formats > div { display: grid; grid-template-columns: 64px minmax(0, 1fr) 32px; align-items: center; gap: 4px; min-height: 36px; border-bottom: 1px solid var(--k2); }
+.overview-formats > div { display: grid; grid-template-columns: 58px minmax(0, 1fr) 44px; align-items: center; gap: 4px; min-height: 44px; border-bottom: 1px solid var(--k2); }
 .overview-formats > div > span { color: var(--k5); font: 12px var(--f-mono); letter-spacing: .06em; }
 .overview-formats code { color: var(--k8); font-size: 14px; line-height: 1.35; overflow-wrap: anywhere; }
-.overview-formats .overview-action { width: 32px; padding: 0; }
+.overview-formats .overview-action { width: 44px; padding: 0; }
 .overview-extra-formats { margin-top: 12px; }
 .overview-format-actions { display: flex; flex-wrap: wrap; gap: 4px; }
 .overview-channels { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--k2); }
@@ -97,13 +98,12 @@
 .overview-channel-bars > div > span:last-child { grid-column: 2; grid-row: 1; color: var(--k8); }
 
 .overview-contrast { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
-.overview-aa { display: flex; height: 88px; align-items: center; justify-content: center; gap: 10px; border-radius: var(--cl-radius-m, 14px); font-size: 32px; line-height: 1; }
-.overview-aa span { font: 12px var(--f-mono); }
+.overview-aa { display: block; width: 100%; height: 88px; border-radius: var(--cl-radius-m, 14px); font-size: 32px; line-height: 1; }
+.overview-contrast > div > p strong { display: block; margin-top: 4px; color: var(--k9); font: 500 15px/1.4 var(--f-mono); }
 .overview-contrast > div > p { margin: 8px 0 6px; color: var(--k6); font-size: 12px; }
-.overview-passes { display: flex; flex-wrap: wrap; gap: 4px; font-size: 12px; }
-.overview-passes span { padding: 2px 8px; border-radius: 999px; }
-.overview-passes .pass { background: var(--k2); color: var(--k9); }
-.overview-passes .fail { color: var(--k5); }
+.overview-result { display: block; color: var(--k8); font-size: 14px; line-height: 1.5; }
+.overview-contrast-card .overview-note { padding-top: 12px; border-top: 1px solid var(--k2); color: var(--k6); }
+.overview-contrast-card .overview-note strong { color: var(--k9); white-space: nowrap; }
 
 .overview-vision { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
 .overview-vision > div { min-width: 0; }
@@ -121,7 +121,7 @@
 .color-lab .sphere-study { display: grid; grid-template-columns: minmax(0, 1fr) 124px; gap: 16px; align-items: stretch; }
 .color-lab .sphere-study-preview { width: 100%; height: 100%; min-height: 200px; overflow: hidden; border-radius: var(--cl-radius-m, 14px); }
 .color-lab .sphere-colors { display: grid; gap: 4px; }
-.color-lab .sphere-role { display: grid; grid-template-columns: 24px minmax(0, 1fr); align-content: center; column-gap: 10px; row-gap: 2px; width: 100%; min-height: 36px; padding: 0; border: 0; background: none; color: var(--k6); font-size: 12px; text-align: left; }
+.color-lab .sphere-role { display: grid; grid-template-columns: 24px minmax(0, 1fr); align-content: center; column-gap: 10px; row-gap: 2px; width: 100%; min-height: 44px; padding: 0; border: 0; background: none; color: var(--k6); font-size: 12px; text-align: left; }
 .color-lab .sphere-role > span:first-child { grid-row: 1 / 3; align-self: center; width: 24px; height: 24px; border-radius: 50%; box-shadow: inset 0 0 0 1px var(--cl-edge, rgb(255 255 255 / .1)); }
 .color-lab .sphere-role code { grid-column: 2; color: var(--k5); font-size: 12px; }
 .color-lab .sphere-role:hover, .color-lab .sphere-role.is-base, .color-lab .sphere-role.is-base code { color: var(--k10); }
@@ -137,17 +137,20 @@
   .overview-analysis .overview-meaning-card { grid-column: 3; grid-row: 1; }
   .overview-analysis .overview-vision-card { grid-column: 2 / span 2; grid-row: 2; }
 }
-@media (max-width: 679px) {
+@media (max-width: 940px) {
   .overview-analysis .overview-vision { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 479px) {
   .color-tools-overview .overview-tool, .color-lab .overview-sphere { padding: 16px; border-radius: 18px; }
   .overview-coldwarm { gap: 12px; }
-  .overview-coldwarm-map, .overview-coldwarm-grid { width: 164px; }
-  .overview-coldwarm-grid { height: 164px; }
+  .overview-role { font-size: 11px; }
+  .overview-coldwarm-controls { padding-top: 0; }
   .overview-shading-key { grid-template-columns: minmax(0, 1fr); }
   .overview-gradient-controls { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
   .color-lab .sphere-study { grid-template-columns: minmax(0, 1fr) 104px; }
+}
+@media (max-width: 351px) {
+  .overview-role { font-size: 10px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .overview-swatch { transition: none; }

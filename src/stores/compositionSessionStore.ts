@@ -62,7 +62,7 @@ type CompositionSession = {
 export const compositionSession = createStore<CompositionSession>(() => ({
   lesson: "scale",
   studies: { scale: initialStudy("scale"), space: initialStudy("space"), direction: initialStudy("direction") },
-  selectedId: "box",
+  selectedId: "cup",
   silhouette: false,
   showSelection: true,
   imageUrl: null,
