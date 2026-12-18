@@ -34,11 +34,11 @@ test('unmounting subscribers retains each lesson, A/B backup and image settings 
     else delete globalThis.window;
   });
 
-  const direction = initial.studies.direction.objects.map(object => object.id === 'pencil' ? { ...object, angle: 73 } : object);
+  const direction = initial.studies.direction.objects.map(object => object.id === 'pencil' ? { ...object, prop: 'tulip', angle: 73, turn: -48 } : object);
   const ownScale = initial.studies.scale.objects.map(object => object.id === 'box' ? { ...object, scale: 1.1 } : object);
   const stop = session.subscribe(() => {});
   session.setState({
-    lesson: 'direction', selectedId: 'pencil', silhouette: true,
+    lesson: 'direction', selectedId: 'pencil', view: 'silhouette', backdrop: 'plum', lightShape: true,
     studies: {
       ...initial.studies,
       scale: { ...initial.studies.scale, savedObjects: ownScale },
@@ -53,7 +53,13 @@ test('unmounting subscribers retains each lesson, A/B backup and image settings 
   // A new route subscribes to the same store rather than constructing a draft.
   const stopReturningPage = session.subscribe(() => {});
   assert.strictEqual(session.getState(), beforeNavigation);
-  assert.equal(session.getState().studies.direction.objects.find(object => object.id === 'pencil').angle, 73);
+  assert.equal(session.getState().view, 'silhouette');
+  assert.equal(session.getState().backdrop, 'plum');
+  assert.equal(session.getState().lightShape, true);
+  const selected = session.getState().studies.direction.objects.find(object => object.id === 'pencil');
+  assert.equal(selected.angle, 73);
+  assert.equal(selected.turn, -48);
+  assert.equal(selected.prop, 'tulip');
   assert.equal(session.getState().studies.scale.savedObjects[0].scale, 1.1);
   assert.equal(session.getState().panX, 37);
   assert.deepEqual(session.getState().guides, ['diagonals', 'spiral']);

@@ -1,43 +1,51 @@
 import { useCallback, type Dispatch, type SetStateAction } from "react"
 import { createStore, useStore } from "zustand"
+import type { ArrangementObject, ObjectId } from "../lib/composition/props"
 
+export type { ArrangementObject, ObjectId }
 export type Lesson = "scale" | "space" | "direction"
-export type ObjectId = "box" | "cup" | "pencil" | "disc"
-export type ArrangementObject = { id: ObjectId; x: number; y: number; scale: number; angle: number }
 export type Study = { objects: ArrangementObject[]; preset: 0 | 1 | null; savedObjects?: ArrangementObject[] }
 export type Guide = "thirds" | "golden" | "diagonals" | "spiral"
+export type ArrangementView = "color" | "gray" | "silhouette"
+export type Backdrop = "rose" | "paper" | "plum"
 
 export function initialStudy(lesson: Lesson, preset: 0 | 1 = 1): Study {
-  const object = (id: ObjectId, x: number, y: number, scale = 1, angle = 0): ArrangementObject => ({ id, x, y, scale, angle })
+  const object = (id: ObjectId, x: number, y: number, scale = 1, angle = 0): ArrangementObject =>
+    ({ id, prop: id, x, y, scale, angle, turn: 0 })
   if (lesson === "scale") return { preset, objects: [
-    object("box", 175, 210, preset ? 1.7 : 1),
-    object("cup", 375, 185, 1.1),
-    object("pencil", 375, 327, preset ? 0.9 : 1.8, -8),
-    object("disc", 550, 235, preset ? 0.6 : 1.18),
+    object("box", 163, 163, preset ? 1.61 : 1),
+    object("cup", 387, 148, preset ? 1.1 : 1.04),
+    object("bunny", 570, 164, preset ? 0.95 : 1.04),
+    object("flower", 493, 317, preset ? 0.9 : 1.1),
+    object("pencil", 237, 341, preset ? 1.16 : 1.53),
   ] }
-  if (lesson === "space") return { preset, objects: preset ? [
-    object("box", 205, 215), object("cup", 326, 205, 0.9),
-    object("pencil", 270, 304, 0.88, -80), object("disc", 550, 213, 0.9),
-  ] : [
-    object("box", 120, 218), object("cup", 280, 218, 0.9),
-    object("pencil", 435, 218, 0.88, -80), object("disc", 575, 218, 0.9),
+  // Spacing changes position alone. Keep the masses fixed in the overlap
+  // comparison as well, so scale never has to explain a change in grouping.
+  if (lesson === "space") return { preset, objects: [
+    object("box", preset ? 151 : 82, preset ? 164 : 215, 0.81),
+    object("cup", preset ? 275 : 214, preset ? 171 : 215, 0.79),
+    object("flower", preset ? 314 : 347, preset ? 269 : 215, 0.76),
+    object("pencil", preset ? 166 : 491, preset ? 276 : 215, 0.7, -23),
+    object("bunny", preset ? 568 : 626, 215, 0.9),
   ] }
-  return { preset, objects: preset ? [
-    object("box", 288, 225, 1.2), object("disc", 432, 288, 0.9),
-    object("pencil", 342, 285, 1.1, -28), object("cup", 387, 192, 1.1, 12),
-  ] : [
-    object("box", 130, 220, 1.2), object("disc", 580, 220, 0.9),
-    object("pencil", 450, 220, 1.1, -90), object("cup", 300, 220, 1.1),
+  return { preset, objects: [
+    object("box", preset ? 222 : 148, preset ? 170 : 148, 1.35),
+    object("bunny", preset ? 525 : 568, preset ? 125 : 142, 1.1),
+    object("flower", preset ? 263 : 493, preset ? 276 : 311, 1.08),
+    object("cup", preset ? 380 : 361, preset ? 196 : 142, 1.14),
+    object("pencil", preset ? 419 : 226, preset ? 276 : 326, 1.38, preset ? -31 : -6),
   ] }
 }
-
 
 type CompositionSession = {
   lesson: Lesson
   studies: Record<Lesson, Study>
   selectedId: ObjectId
-  silhouette: boolean
+  view: ArrangementView
+  backdrop: Backdrop
   showSelection: boolean
+  silhouetteMark: boolean
+  lightShape: boolean
   imageUrl: string | null
   sampleFor: string | null
   ratio: string
@@ -63,8 +71,11 @@ export const compositionSession = createStore<CompositionSession>(() => ({
   lesson: "scale",
   studies: { scale: initialStudy("scale"), space: initialStudy("space"), direction: initialStudy("direction") },
   selectedId: "cup",
-  silhouette: false,
+  view: "color",
+  backdrop: "rose",
   showSelection: true,
+  silhouetteMark: false,
+  lightShape: false,
   imageUrl: null,
   sampleFor: null,
   ratio: "original",

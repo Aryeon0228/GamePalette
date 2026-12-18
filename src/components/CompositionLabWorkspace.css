@@ -84,9 +84,14 @@
   .composition-section + .composition-section { margin-top: 40px; }
   .composition-lab #image-composition-heading { font-size: 17px; }
   .composition-lab .ics-stage { --ics-frame-height: min(292px, 29svh); }
-  .composition-lab .cas-controls :is(input,button) { scroll-margin-top: calc(32svh + 68px); }
+  .composition-lab .cas-controls :is(input,button) { scroll-margin-top: calc(32svh + 128px); }
   .composition-lab .ics-controls :is(input,button) { scroll-margin-top: calc(29svh + 182px); }
   .composition-reference { gap: 12px; }
+}
+@media (max-width: 539px) and (max-height: 680px) {
+  .composition-lab { --co-pinned: calc(var(--co-sticky) + 48px); }
+  .composition-jumps { padding-block: 0; }
+  .composition-section { margin-top: 4px; }
 }
 @media (max-height: 480px), (min-width: 540px) and (max-height: 640px) {
   .composition-jumps { position: static; padding-block: 0; }

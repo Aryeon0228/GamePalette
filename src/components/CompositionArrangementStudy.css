@@ -22,22 +22,70 @@
   display: grid; grid-template-columns: minmax(0, 1fr) var(--co-side); align-items: start;
   gap: 12px 24px; padding: 16px; border-radius: var(--co-radius); background: var(--k1);
 }
-.cas-view-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-.composition-arrangement-study .cas-view-actions button { padding-inline: 6px; }
 
-/* The drawing surface stays light: the arrangement is read as tones on paper. */
-.cas-stage { overflow: hidden; margin-inline: auto; border-radius: var(--co-radius-m); background: #ececec; max-width: calc((100svh - 330px) * 700 / 430); }
-.cas-stage svg { display: block; width: 100%; height: auto; user-select: none; -webkit-user-select: none; touch-action: pan-y; }
-.cas-frame-marks { fill: none; stroke: #bfbfbf; stroke-width: 1; pointer-events: none; }
+/* One backdrop and a stack of isolated orthographic projections. */
+.cas-stage { position: relative; isolation: isolate; width: 100%; aspect-ratio: 700 / 430; overflow: hidden; margin-inline: auto; border-radius: var(--co-radius-m); background: #ececec; max-width: calc((100svh - 330px) * 700 / 430); }
+.cas-stage .cas-targets { position: relative; display: block; width: 100%; height: auto; user-select: none; -webkit-user-select: none; touch-action: pan-y; }
+.cas-stage[data-backdrop="rose"], .cas-backdrop[data-backdrop="rose"] { --surface: linear-gradient(155deg,#b397aa,#c5a9b2 55%,#d9bdb3); }
+.cas-stage[data-backdrop="paper"], .cas-backdrop[data-backdrop="paper"] { --surface: linear-gradient(160deg,#e9dfcc,#fbf3e8); }
+.cas-stage[data-backdrop="plum"], .cas-backdrop[data-backdrop="plum"] { --surface: linear-gradient(160deg,#3e3548,#736071); }
+.cas-picture { position: absolute; inset: 0; background: var(--surface); pointer-events: none; container-type: inline-size; }
+.cas-piece { position: absolute; aspect-ratio: 1; display: grid; place-items: center; }
+.cas-piece > * { grid-area: 1 / 1; width: 100%; min-width: 0; aspect-ratio: 1; display: block; }
+.cas-shadow { z-index: 0; filter: blur(5px); filter: blur(0.85cqw); }
+.cas-model { z-index: 1; }
+.cas-poster { background: center / contain no-repeat; filter: drop-shadow(1px 6px 4px rgb(58 22 39 / .24)); }
+.cas-filter { position: absolute; pointer-events: none; }
+.cas-stage[data-negative=true] .cas-picture { filter: invert(1); }
+.cas-caption { display: flex; flex-wrap: wrap; gap: 0 10px; align-items: baseline; }
+.cas-mean { font-size: 13px; color: var(--k7); white-space: nowrap; }
+.cas-mean output { font-size: 14px; color: var(--k10); }
+.cas-mean > span { font: 12px var(--f-mono); }
+.composition-arrangement-study .cas-active .cas-swap { flex-shrink: 0; }
+.cas-stage[data-view="silhouette"] .cas-picture { background: #f3f3f3; }
+.cas-stage[data-view="silhouette"] .cas-shadow { visibility: hidden; }
+.cas-stage[data-view="silhouette"] :is(.cas-model,.cas-poster) { filter: brightness(0); }
 .cas-object { cursor: grab; outline: none; touch-action: none; }
 .cas-object.is-dragging { cursor: grabbing; }
 .cas-hit-area { fill: transparent; stroke: none; pointer-events: all; }
-.cas-selection { fill: none; stroke: #666; stroke-width: 1.2; stroke-dasharray: 4 4; opacity: 0; pointer-events: none; }
-.cas-object.is-selected .cas-selection { opacity: .8; }
+.cas-selection { fill: none; stroke: #473947; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; opacity: 0; pointer-events: none; filter: drop-shadow(0 0 1px white); }
+.cas-stage[data-negative=true] .cas-selection, .cas-stage[data-backdrop=plum]:not([data-view=silhouette]) .cas-selection { stroke: white; filter: drop-shadow(0 0 1px black); }
+.cas-object.is-selected .cas-selection { opacity: .91; }
 .is-observing .cas-object.is-selected .cas-selection { opacity: 0; }
-/* Keep keyboard focus visible even while the passive selection mark is hidden. */
-.is-observing .cas-object:focus-visible .cas-selection,
-.cas-object:focus-visible .cas-selection { opacity: 1; stroke: #4d4d4d; stroke-width: 2; stroke-dasharray: none; }
+.composition-lab .cas-object:focus-visible { outline: none; }
+.is-observing .cas-object:focus-visible .cas-selection, .cas-object:focus-visible .cas-selection { opacity: 1; stroke-width: 2.4; }
+
+.cas-view-actions { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 12px; }
+.composition-arrangement-study .cas-view-actions button { padding: 0 12px; }
+.cas-modes { display: flex; gap: 2px; margin-right: auto; padding: 3px; border-radius: 9px; background: var(--k0); }
+.composition-arrangement-study .cas-modes button { background: transparent; color: var(--k7); min-width: 80px; }
+.composition-arrangement-study .cas-modes button:hover { color: var(--k10); }
+.composition-arrangement-study .cas-modes button[aria-pressed=true] { background: var(--k10); color: var(--k0); font-weight: 500; }
+.composition-arrangement-study .cas-view-actions .cas-toggle { width: 44px; padding: 0; background: var(--k2); color: var(--k9); }
+.composition-arrangement-study .cas-view-actions .cas-toggle:hover { background: var(--k3); }
+.cas-swatch { display: block; width: 18px; height: 18px; border-radius: 50%; background: var(--surface); border: 1px solid #ffffff69; }
+.cas-stage[data-view=gray] + .cas-view-actions .cas-swatch { filter: grayscale(1); }
+.composition-lab .cas-view-hint { margin: 8px 0 0; color: var(--k7); font-size: 14px; line-height: 1.65; }
+.cas-active { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 8px; }
+.cas-active strong { font-size: 16px; font-weight: 500; }
+.composition-arrangement-study .cas-swap { padding-inline: 12px; }
+.cas-object-picker { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; }
+.cas-thumb { display: block; width: 100%; aspect-ratio: 1; background: no-repeat center / 128%; pointer-events: none; }
+.composition-arrangement-study .cas-object-picker button { padding: 5px; background: var(--k2); border-radius: 8px; min-width: 0; }
+.composition-arrangement-study .cas-object-picker button:hover { background: var(--k3); }
+.composition-arrangement-study .cas-object-picker button[aria-pressed=true] { background: var(--k10); }
+.composition-arrangement-study .cas-object-picker button[aria-pressed=true] .cas-thumb { filter: drop-shadow(0 2px 2px rgb(45 12 26 / .18)); }
+.composition-lab .cas-fallback { margin: 10px 0; }
+.cas-library { box-sizing: border-box; position: fixed; inset: 0; width: min(510px, 100vw - 32px); max-width: none; max-height: calc(100dvh - 42px); margin: auto; padding: 0; border: 1px solid var(--k3); border-radius: 10px; color: var(--k9); background: var(--k1); overscroll-behavior: contain; }
+.cas-library::backdrop { background: rgb(0 0 0 / .62); }
+.cas-library-body { padding: 12px 20px 20px; }
+.cas-library-body header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+.composition-lab .cas-library-body h3 { font-size: 18px; }
+.cas-library-body header button { width: 44px; padding: 0; background: transparent; }
+.cas-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.composition-arrangement-study .cas-grid button { flex-direction: column; gap: 6px; padding: 8px; min-width: 0; }
+.composition-arrangement-study .cas-grid .cas-thumb { max-width: 72px; }
+
 /* Controls: fieldsets split by hairlines on the card. */
 .cas-controls { display: grid; gap: 16px; padding: 4px 8px 8px 0; }
 .cas-controls fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
@@ -45,17 +93,13 @@
 .cas-controls legend { padding: 0 0 8px; color: var(--k7); font-size: 13px; letter-spacing: .04em; }
 .cas-controls p { margin: 0; color: var(--k6); font-size: 13px; line-height: 1.7; word-break: keep-all; overflow-wrap: anywhere; }
 .cas-presets { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
-.composition-arrangement-study .cas-presets button { flex-direction: column; align-items: flex-start; justify-content: center; gap: 2px; min-height: 60px; padding: 8px 12px; border-radius: 12px; background: var(--k0); text-align: left; }
+.composition-arrangement-study .cas-presets button { flex-direction: column; align-items: flex-start; justify-content: center; gap: 2px; min-height: 60px; padding: 8px 12px; border-radius: 8px; background: var(--k0); text-align: left; }
 .composition-arrangement-study .cas-presets button:hover { background: var(--k2); }
 .composition-arrangement-study .cas-presets button[aria-pressed=true] { background: var(--k10); color: var(--k0); }
 .cas-presets button > span { display: block; color: var(--k5); font: 12px var(--f-mono); }
 .cas-presets button[aria-pressed=true] > span { color: var(--k3); }
 .composition-arrangement-study .cas-restore { width: 100%; margin-top: 12px; }
-.cas-object-picker { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 2px; padding: 3px; border-radius: 8px; background: var(--k0); }
-.composition-arrangement-study .cas-object-picker button { min-height: 44px; padding: 0 4px; background: transparent; color: var(--k6); }
-.composition-arrangement-study .cas-object-picker button:hover { background: transparent; color: var(--k10); }
-.composition-arrangement-study .cas-object-picker button[aria-pressed=true] { background: var(--k10); color: var(--k0); }
-.cas-range { display: block; min-width: 0; margin-top: 16px; }
+.cas-range { display: block; min-width: 0; margin-top: 10px; }
 .cas-range > span { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; color: var(--k9); font-size: 15px; }
 .cas-range output { color: var(--k10); font-size: 14px; }
 .cas-order { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; margin-top: 8px; }
@@ -69,10 +113,10 @@
   .cas-tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); width: 100%; }
   .composition-arrangement-study .cas-tabs button { padding: 6px 2px; text-align: center; white-space: normal; }
   .composition-lab .cas-question { margin: 12px 0; font-size: 17px; }
-  .cas-layout { grid-template-columns: minmax(0, 1fr); gap: 16px; padding: 8px; }
+  .cas-layout { grid-template-columns: minmax(0, 1fr); gap: 12px; padding: 8px; }
   .cas-stage { max-width: calc(32svh * 700 / 430); }
   .cas-controls { gap: 12px; padding: 0 8px 8px; }
-  .cas-range { margin-top: 10px; }
+  .cas-range { margin-top: 8px; }
   .composition-arrangement-study .cas-presets button { padding: 6px 10px; }
 }
 @media (min-width: 540px) and (max-height: 640px) {
@@ -88,3 +132,81 @@
 }
 @media (prefers-reduced-motion: reduce) { .composition-arrangement-study button { transition: none; } }
 @media (hover: none) and (pointer: coarse) { .cas-help span { display: none; } }
+
+@media (max-width: 999px) {
+  .cas-extra { display: none; }
+  .composition-arrangement-study .cas-view-actions .cas-backdrop { padding: 0; width: 44px; }
+  .cas-view-actions { gap: 6px; }
+  .cas-modes { flex: 1; }
+  .composition-arrangement-study .cas-modes button { min-width: 0; flex: 1; padding-inline: 2px; }
+}
+@media (max-width: 759px), (max-height: 640px) {
+  .cas-view-actions { margin-top: 8px; }
+  .composition-lab .cas-view-hint { display: none; }
+  .cas-active { margin-top: 6px; }
+  .cas-object-picker .cas-thumb { max-width: 52px; }
+  .cas-library-body { padding: 8px 12px 14px; }
+  .cas-grid { gap: 6px; }
+  .composition-arrangement-study .cas-grid button { padding: 5px 2px; min-height: 76px; }
+}
+@media (max-width: 420px) {
+  .cas-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .composition-arrangement-study .cas-grid .cas-thumb { max-width: min(61px,10svh); }
+  .cas-view-actions { gap: 4px; }
+  .cas-modes { padding: 2px; }
+  .composition-arrangement-study .cas-modes button { font-size: 13px; }
+}
+@media (max-width: 365px) {
+  .composition-arrangement-study .cas-object-picker button { padding-inline: 3px; }
+  .composition-arrangement-study .cas-modes button { flex: auto; }
+  .cas-controls { padding-inline: 2px; }
+}
+@media (max-height: 480px) and (min-width: 540px) {
+  .cas-library { width: min(720px,100vw - 40px); }
+  .cas-grid { grid-template-columns: repeat(6,minmax(0, 1fr)); }
+  .composition-arrangement-study .cas-grid .cas-thumb { max-width: min(75px,19svh); }
+}
+
+/* On short phones keep the lesson's main adjustment beside its swap button. */
+.cas-compact-name { display: none; }
+@media (max-width: 539px) and (max-height: 680px), (min-width: 540px) and (max-height: 480px) {
+  .cas-object-controls { display: grid; grid-template-columns: minmax(0, 1fr) 44px; column-gap: 10px; }
+  .cas-object-controls > * { grid-column: 1 / -1; }
+  .cas-object-controls .cas-range:first-of-type { grid-column: 1; grid-row: 2; }
+  .cas-object-controls .cas-range { margin-top: 6px; }
+  .cas-active { display: contents; }
+  .cas-active .cas-swap { grid-column: 2; grid-row: 2; padding: 0; place-self: center; width: 44px; }
+  .cas-active .cas-swap span, .cas-caption strong { display: none; }
+  .cas-active .cas-swap svg { flex-shrink: 0; }
+  .cas-compact-name { display: inline; color: var(--k7); }
+  .cas-caption { grid-column: 1 / -1; grid-row: 3; }
+}
+@media (max-width: 539px) and (max-height: 680px) {
+  .cas-tabs { padding: 2px; }
+  .cas-layout { padding: 6px; gap: 8px; }
+  .composition-lab .cas-question { font-size: 16px; margin: 6px 0; }
+  .cas-stage { max-width: calc(29svh * 700 / 430); }
+  .cas-view-actions { margin-top: 5px; }
+}
+@media (min-width: 540px) and (max-height: 480px) {
+  .composition-arrangement-study { position: relative; }
+  .composition-arrangement-study .cas-tabs {
+    position: absolute; left: 0; top: 0; display: grid; width: min(45%, 308px);
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .composition-arrangement-study .cas-tabs button { padding: 2px; white-space: normal; }
+  .composition-lab .cas-question {
+    display: flex; align-items: center; margin: 0 0 6px; padding-left: min(48%, 324px); min-height: 48px; font-size: 15px;
+  }
+  .cas-stage { max-width: calc((100svh - 171px) * 700 / 430); }
+  .cas-controls .cas-range > span { font-size: 14px; }
+  .cas-object-picker { gap: 2px; }
+}
+@media (min-width: 710px) and (max-height: 480px) {
+  .cas-visual { display: grid; grid-template-columns: minmax(0, 1fr) 94px; gap: 10px; align-items: start; }
+  .cas-view-actions { display: grid; grid-template-columns: 44px 44px; gap: 6px; margin-top: 0; }
+  .cas-modes { flex-direction: column; grid-column: 1 / -1; width: 100%; }
+  .composition-arrangement-study .cas-modes button { min-width: 0; padding: 0; }
+  .composition-arrangement-study .cas-view-actions .cas-backdrop { padding: 0; width: 44px; }
+  .cas-extra { display: none; }
+}
