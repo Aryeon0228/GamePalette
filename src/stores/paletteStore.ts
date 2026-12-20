@@ -128,7 +128,7 @@ export const usePaletteStore = create<PaletteState>()(
       colorBlindMode: 'none',
       colorCount: 5,
       sourceImageUrl: null,
-      extractionMethod: 'histogram',
+      extractionMethod: 'kmeans',
       savedPalettes: [],
       folders: [],
 

@@ -35,7 +35,6 @@ export interface ColorLabToolsProps {
   onAddColors?: (hexes: string[]) => void
   overview?: boolean
   extraCard?: ReactNode
-  analysisSection?: "all" | "formats" | "checks"
   /** In overview compose mode: both groups, or only the combining or only the shading cards. */
   composeSection?: "all" | "combine" | "shade"
 }
@@ -85,7 +84,7 @@ function Choice<T extends string | number>({ value, options, onChange, label }: 
 }
 
 /** Controlled tools for the shared workspace. Generated swatches always select; copying is explicit. */
-export function ColorLabTools({ hex, mode, onSelectColor, onAddColors, overview = false, extraCard, analysisSection = "all", composeSection = "all" }: ColorLabToolsProps) {
+export function ColorLabTools({ hex, mode, onSelectColor, onAddColors, overview = false, extraCard, composeSection = "all" }: ColorLabToolsProps) {
   const t = useTranslations("analyzer")
   const th = useTranslations("harmony")
   const tc = useTranslations("coldwarm")
@@ -188,11 +187,11 @@ export function ColorLabTools({ hex, mode, onSelectColor, onAddColors, overview 
     { value: "harmony", label: label("색상 조화", "Harmony") },
     { value: "coldwarm", label: label("한난 대비", "Cold & warm") },
   ]
-  const analyzeOptions: Array<{ value: AnalyzeTool; label: string }> = [
-    { value: "formats", label: label("색상 값", "Color values") },
-    { value: "contrast", label: label("대비 · 가독성", "Contrast") },
-    { value: "vision", label: label("색각 시뮬레이션", "Color vision") },
-    { value: "meaning", label: label("색 계열 · 인상", "Color family & impression") },
+  const analyzeOptions: Array<{ value: AnalyzeTool; label: string; short: string }> = [
+    { value: "formats", short: label("색상값", "Values"), label: label("색상 값", "Color values") },
+    { value: "contrast", short: label("대비", "Contrast"), label: label("대비 · 가독성", "Contrast") },
+    { value: "vision", short: label("색각", "Vision"), label: label("색각 시뮬레이션", "Color vision") },
+    { value: "meaning", short: label("인상", "Mood"), label: label("색 계열 · 인상", "Color family & impression") },
   ]
 
   const renderCompactCopy = (value: string, token: string, text?: string) => (
@@ -235,12 +234,13 @@ export function ColorLabTools({ hex, mode, onSelectColor, onAddColors, overview 
 
   const renderOverviewFormats = (formats: ColorFormat[]) => <div className="overview-formats">{formats.map(fmt => {
     const value = formatColor(color, fmt)
-    const display = fmt === "HEX" ? value : value.replace(/^[a-z]+\(/i, "").replace(/\)$/, "").replace(/,\s*/g, " ")
+    const numbers = value.replace(/^[a-z]+\(/i, "").replace(/\)$/, "").replace(/,\s*/g, " ")
+    const display = ["HSL", "HSV", "HWB"].includes(fmt) ? numbers.replace(/^\d+/, "$&°") : numbers
     return <div key={fmt} title={`${t(`fmtDesc.${fmt}`)} · ${value}`}><span>{fmt}</span><code>{display}</code>{renderCompactCopy(value, `overview-format-${fmt}`)}</div>
   })}</div>
 
   if (overview) {
-    return <div className={cn("color-tools-overview", mode === "compose" ? "overview-compose" : "overview-analysis", mode === "analyze" && `overview-analysis-${analysisSection}`)}>
+    return <div className={cn("color-tools-overview", mode === "compose" ? "overview-compose" : "overview-analysis")}>
       <p className="sr-only" role="status" aria-live="polite">{copied === "error" ? label("복사하지 못했습니다.", "Copy failed.") : copied ? label("클립보드에 복사했습니다.", "Copied to clipboard.") : ""}</p>
       {mode === "compose" ? <>
         {composeSection !== "shade" && <section className="overview-compose-group" aria-label={label("배색", "Color combinations")}>
@@ -320,14 +320,22 @@ export function ColorLabTools({ hex, mode, onSelectColor, onAddColors, overview 
           </div>
         </section>}
       </> : <>
-        {analysisSection !== "checks" && renderCompactCard(t("formatsTitle"), <>
-          {renderOverviewFormats(COLOR_FORMATS)}
-          <div className="overview-extra-formats">
+        <div className="cl-inspect-tabs" role="group" aria-label={label("선택한 색 분석", "Inspect selected color")}>
+          {analyzeOptions.map(({ value, short, label: title }) =>
+            <button key={value} type="button" title={title} aria-pressed={analyzeTool === value} onClick={() => setAnalyzeTool(value)}>
+              {short}
+            </button>)}
+        </div>
+        {analyzeTool === "formats" && renderCompactCard(t("formatsTitle"), <>
+          {renderOverviewFormats(["RGB", "HSL", "HSV", "CMYK"])}
+          <details className="overview-extra-formats">
+          <summary>{label("다른 색상값과 채널", "More formats & channels")}</summary>
+          {renderOverviewFormats(["HWB", "LAB", "OKLAB", "OKLCH"])}
           <div className="overview-format-actions">{renderCompactCopy(colorToAllFormatsText(color), "overview-formats-all", label("모두 복사", "Copy all"))}{(["JSON", "CSS"] as const).map((kind) => <button key={kind} type="button" className="overview-action" aria-label={`${kind} ${label("다운로드", "download")}`} onClick={() => downloadFile(kind === "JSON" ? colorToJson(color) : colorToCss(color), `color-${color.hex.slice(1).toLowerCase()}.${kind.toLowerCase()}`, kind === "JSON" ? "application/json" : "text/css")}><IoDownloadOutline />{kind}</button>)}</div>
           <div className="overview-channels"><div className="overview-channel-heading"><span>{t("channels")}</span><select value={format} aria-label={label("채널 색상 모델", "Channel color model")} onChange={(event) => setFormat(event.target.value as ColorFormat)}>{CHANNEL_FORMATS.map((value) => <option key={value} value={value}>{value}</option>)}</select></div><div className="overview-channel-bars" style={{ gridTemplateColumns: `repeat(${channels.length}, minmax(0, 1fr))` }}>{channels.map((channel) => <ColorChannelBar key={`${format}-${channel.label}`} {...channel} />)}</div></div>
-          </div>
+          </details>
         </>, undefined, "overview-formats-card")}
-        {analysisSection !== "formats" && renderCompactCard(t("contrastTitle"), <>
+        {analyzeTool === "contrast" && renderCompactCard(t("contrastTitle"), <>
           <div className="overview-contrast">
             {[{ bg: "#FFFFFF", title: t("onWhite") }, { bg: "#000000", title: t("onBlack") }].map(({ bg, title }) => {
               const report = contrastReport(color.hex, bg)
@@ -350,9 +358,8 @@ export function ColorLabTools({ hex, mode, onSelectColor, onAddColors, overview 
             ? <>이 색 위에는 <strong>{textColorName} 글자</strong>가 잘 보여요.</>
             : <>Use <strong>{textColorName.toLowerCase()} text</strong> on this color.</>}</p>
         </>, undefined, "overview-contrast-card")}
-        {analysisSection !== "formats" && renderCompactCard(t("cvdTitle"), <div className="overview-vision">{[{ hex: color.hex, name: t("cvdNormal") }, ...CVD_TYPES.map((type) => ({ hex: simulateColorBlindness(color.hex, type), name: t(`cvd.${type}`) }))].map((item, index) => <div key={index}><button type="button" className="overview-swatch" style={{ background: item.hex, height: 56 }} aria-label={`${label("색상 선택", "Select color")} ${item.name} ${item.hex}`} onClick={() => onSelectColor(item.hex)} /><p>{item.name}</p>{renderCompactCopy(item.hex, `overview-vision-${index}`, item.hex.toUpperCase())}</div>)}</div>, undefined, "overview-vision-card")}
-        {analysisSection !== "formats" && renderCompactCard(label("색 계열 · 인상", "Color family & impression"), <>
-          <div className="overview-name"><span className="overview-dot" style={{ background: color.hex }} /><strong>{t(`family.${family}`)}</strong><span>{t(`temp.${colorTemperature(color)}`)}</span></div>
+        {analyzeTool === "vision" && renderCompactCard(t("cvdTitle"), <div className="overview-vision">{[{ hex: color.hex, name: t("cvdNormal") }, ...CVD_TYPES.map((type) => ({ hex: simulateColorBlindness(color.hex, type), name: t(`cvd.${type}`) }))].map((item, index) => <div key={index}><button type="button" className="overview-swatch" style={{ background: item.hex, height: 56 }} aria-label={`${label("색상 선택", "Select color")} ${item.name} ${item.hex}`} onClick={() => onSelectColor(item.hex)} /><p>{item.name}</p>{renderCompactCopy(item.hex, `overview-vision-${index}`, item.hex.toUpperCase())}</div>)}</div>, undefined, "overview-vision-card")}
+        {analyzeTool === "meaning" && renderCompactCard(label("색 계열 · 인상", "Color family & impression"), <>
           <p className="overview-note">{t("psySub")}</p><h4 className="overview-meaning-title">{t(`psy.${family}.title`)}</h4><p className="overview-note">{t(`psy.${family}.desc`)}</p><p className="overview-note"><strong>{t("usage")}: </strong>{t(`psy.${family}.usage`)}</p>
         </>, undefined, "overview-meaning-card")}
         {extraCard}

@@ -111,9 +111,6 @@
 .overview-vision p { margin: 8px 0 2px; color: var(--k6); font-size: 12px; overflow-wrap: anywhere; }
 .overview-vision .overview-action { padding-left: 0; font-family: var(--f-ko); }
 
-.overview-name { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
-.overview-name strong { color: var(--k9); font-size: 16px; font-weight: 500; }
-.overview-name > span:last-child { color: var(--k5); font-size: 12px; }
 .overview-tool .overview-meaning-title { margin: 16px 0 0; color: var(--k9); font-size: 14px; font-weight: 500; }
 .overview-meaning-card .overview-note { font-size: 14px; color: var(--k6); }
 
@@ -132,13 +129,6 @@
 }
 @media (min-width: 1100px) {
   .color-tools-overview, .overview-compose-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .overview-analysis .overview-formats-card { grid-column: 1; grid-row: 1 / span 2; }
-  .overview-analysis .overview-contrast-card { grid-column: 2; grid-row: 1; }
-  .overview-analysis .overview-meaning-card { grid-column: 3; grid-row: 1; }
-  .overview-analysis .overview-vision-card { grid-column: 2 / span 2; grid-row: 2; }
-}
-@media (max-width: 940px) {
-  .overview-analysis .overview-vision { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 479px) {
   .color-tools-overview .overview-tool, .color-lab .overview-sphere { padding: 16px; border-radius: 18px; }
@@ -159,3 +149,18 @@
 /* Keep color names and copy actions intact when the wheel and list no longer fit. */
 .overview-harmony{flex-wrap:wrap}
 .overview-harmony-colors{flex:1 1 170px}
+
+/* The selected-color card supplies its own heading, surface and padding. */
+.color-lab .overview-analysis { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+.color-lab .overview-analysis .overview-tool { padding: 0; border-radius: 0; }
+.overview-analysis .overview-tool-heading { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.color-lab .cl-inspect-tabs { padding: 3px; background: var(--k0); border-radius: var(--cl-radius); }
+.color-lab .overview-analysis .cl-inspect-tabs button { flex: 1 0 auto; padding-inline: 2px; white-space: nowrap; }
+.color-lab .overview-analysis .overview-vision { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.color-lab .overview-analysis .overview-extra-formats { margin-top: 4px; }
+.color-lab .overview-analysis summary { min-height: 44px; }
+@media (max-width: 389px) {
+  .color-lab .overview-analysis .cl-inspect-tabs button { font-size: 13px; }
+  .overview-formats > div { grid-template-columns: 42px minmax(0, 1fr) 44px; }
+  .overview-formats code { font-size: 13px; }
+}

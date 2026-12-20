@@ -68,7 +68,6 @@ function mockImage(t, data, width = data.length / 4, height = 1) {
       return canvas;
     },
   };
-  t.mock.method(Math, 'random', () => 0);
   t.after(() => {
     if (previousImage) Object.defineProperty(globalThis, 'Image', previousImage);
     else delete globalThis.Image;
@@ -84,6 +83,16 @@ test('K-means reports 50/30/20 area shares attached to brightness-sorted colors'
   assert.deepEqual(result.colors.map(color => color.hex), ['#00FF00', '#FF0000', '#0000FF']);
   assert.deepEqual(result.areaPercentages, [30, 50, 20]);
   assert.equal(result.areaPercentages.reduce((sum, value) => sum + value, 0), 100);
+});
+
+test('returning to an earlier count gives the same K-means swatches and shares', async t => {
+  const ramp = Array.from({ length: 100 }, (_, i) => [i * 2, i * 2, i * 2, 255]);
+  mockImage(t, pixels(ramp));
+  const rng = t.mock.method(Math, 'random', () => 0);
+  const first = await extractColorsWithArea('fixture:ramp', 3, 'kmeans');
+  await extractColorsWithArea('fixture:ramp', 5, 'kmeans');
+  rng.mock.mockImplementation(() => 0.85);
+  assert.deepEqual(await extractColorsWithArea('fixture:ramp', 3, 'kmeans'), first);
 });
 
 test('area measurement counts all pixels even when the training sample is 50/50 and the image is 75/25', async t => {
@@ -146,6 +155,42 @@ test('histogram extraction has no area shares and the legacy wrapper still retur
   const result = await extractColorsWithArea('fixture:histogram', 2);
   assert.equal(result.areaPercentages, null);
   assert.deepEqual(await extractColors('fixture:histogram', 2), result.colors);
+});
+
+test('opt-in histogram shares follow unique colors in brightness order and total 100%', async t => {
+  mockImage(t, pixels(repeat(red, 50), repeat(green, 30), repeat(blue, 20)), 10, 10);
+  const result = await extractColorsWithArea('fixture:histogram-shares', 8, 'histogram', true);
+  assert.deepEqual(result.colors.map(color => color.hex), ['#00FF00', '#FF0000', '#0000FF']);
+  assert.deepEqual(result.areaPercentages, [30, 50, 20]);
+  assert.equal(result.areaPercentages.reduce((sum, value) => sum + value, 0), 100);
+});
+
+test('opt-in histogram keeps distinct colors of the same hue and includes sparse pixels at alpha 128', async t => {
+  mockImage(t, pixels(transparent, red, [100, 0, 0, 128], [0, 255, 0, 127]), 4, 1);
+  const result = await extractColorsWithArea('fixture:histogram-sparse', 5, 'histogram', true);
+  assert.deepEqual(result.colors.map(color => color.hex), ['#FF0000', '#640000']);
+  assert.deepEqual(result.areaPercentages, [50, 50]);
+});
+
+test('opt-in histogram reports only a single share for a solid image', async t => {
+  mockImage(t, pixels(repeat([100, 100, 100, 255], 100)), 10, 10);
+  const result = await extractColorsWithArea('fixture:histogram-solid', 5, 'histogram', true);
+  assert.deepEqual(result.colors.map(color => color.hex), ['#646464']);
+  assert.deepEqual(result.areaPercentages, [100]);
+});
+
+test('opt-in histogram suppresses empty peaks when there are more source colors than slots', async t => {
+  const reds = [180, 190, 200, 210, 220, 230].map(r => [r, 0, 0, 255]);
+  mockImage(t, pixels(reds, repeat(blue, 2)), 8, 1);
+  const result = await extractColorsWithArea('fixture:histogram-peaks', 5, 'histogram', true);
+  assert.deepEqual(result.colors.map(color => color.hex), ['#CD0000', '#0000FF']);
+  assert.deepEqual(result.areaPercentages, [75, 25]);
+});
+
+test('opt-in histogram rejects empty areas without inventing gray swatches', async t => {
+  mockImage(t, pixels(transparent, [20, 40, 60, 127]), 2, 1);
+  const result = await extractColorsWithArea('fixture:histogram-empty', 5, 'histogram', true);
+  assert.deepEqual(result, { colors: [], areaPercentages: null });
 });
 
 test('the legacy K-means wrapper returns the new API color array', async t => {

@@ -1,11 +1,13 @@
 "use client"
 
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react"
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react"
 import Link from "next/link"
 import { useLocale, useTranslations } from "next-intl"
-import { ArrowDownToLine, ArrowUpRight, Check, Copy, Pipette, Plus, Shuffle, Star } from "lucide-react"
+import { ArrowDownToLine, ArrowUp, Check, ChevronDown, Copy, Crop, Image as ImageIcon, Library, Pipette, Plus, Shuffle, Star, Upload } from "lucide-react"
 import { ImageUploader } from "@/components/ImageUploader"
 import { ImageSelector } from "@/components/ImageSelector"
+import { ColorPickerPad } from "@/components/ColorPickerPad"
+import { ImageExample, ImagePaletteStrip, SAMPLE_IMAGE, formatArea, type ImagePalette } from "@/components/ImagePaletteStrip"
 import { ImagePicker } from "@/components/ImagePicker"
 import { ColorLabTools } from "@/components/ColorLabTools"
 import { PaletteEditor } from "@/components/PaletteEditor"
@@ -27,42 +29,25 @@ import { copyToClipboard, generateId, getColorName, hexToRgb, rgbToHsl } from "@
 import type { Color } from "@/types"
 import "@/app/color-lab.css"
 
-// Keep every tool group in the page flow; the sticky menu is a shortcut to each section.
-type ToolSectionId = "analyze" | "combine" | "shade" | "image" | "study"
-type ShortcutId = ToolSectionId | "workspace"
-const TOOL_SECTIONS: Array<{ id: ToolSectionId; panel: string; ko: string; en: string; koNote: string; enNote: string }> = [
-  { id: "analyze", panel: "color-analyze", ko: "분석", en: "Analyze", koNote: "현재 색의 값, 대비, 색각 차이, 인상을 봅니다.", enNote: "Values, contrast, color vision and impression of the current color." },
-  { id: "combine", panel: "color-compose", ko: "배색", en: "Combine", koNote: "현재 색과 함께 쓸 색을 만듭니다.", enNote: "Make colors to use with the current color." },
-  { id: "shade", panel: "color-shade", ko: "명암", en: "Shade", koNote: "현재 색으로 밝고 어두운 단계를 만듭니다.", enNote: "Make light and dark steps from the current color." },
-  { id: "image", panel: "color-image", ko: "이미지", en: "Image", koNote: "올린 이미지의 색 면적과 밝기 분포를 봅니다.", enNote: "Color areas and brightness across the uploaded image." },
-  { id: "study", panel: "color-study", ko: "실험", en: "Experiment", koNote: "색값, 주변색, 조명을 바꾸며 보이는 색을 비교합니다.", enNote: "Compare how values, surroundings and light change what you see." },
-]
-const SHORT_NAMES: Record<ShortcutId, string> = {
-  workspace: "Color", analyze: "Info", combine: "Mix", shade: "Shade", image: "Image", study: "Study",
-}
-const SHORTCUTS = [
-  { id: "workspace", panel: "color-workspace", ko: "색 선택", en: "Color" } as const,
-  ...TOOL_SECTIONS,
-]
-// Older deep links still lead to the same tools, with an empty-image fallback.
-const SECTION_FOR_ANCHOR: Record<string, ToolSectionId> = {
-  ...Object.fromEntries(TOOL_SECTIONS.map(tab => [tab.panel, tab.id])),
-  "color-value-study": "image",
-  "color-lighting-study": "study",
+type Mode = "image" | "manual"
+const TOOLS = [
+  { id: "color-image", ko: "명암 분포", en: "Values", imageOnly: true },
+  { id: "color-edit", ko: "팔레트 편집", en: "Palette", imageOnly: false },
+  { id: "color-compose", ko: "배색", en: "Combine", imageOnly: false },
+  { id: "color-shade", ko: "명암 단계", en: "Shades", imageOnly: false },
+  { id: "color-study", ko: "색 실험", en: "Studies", imageOnly: false },
+  { id: "color-ascii", ko: "아스키 아트", en: "ASCII art", imageOnly: true },
+] as const
+type Tool = typeof TOOLS[number]["id"]
+const LEGACY: Record<string, string> = {
+  "color-value-study": "color-image", "color-composition": "color-image",
+  "color-lighting-study": "color-study", "color-save": "color-edit",
 }
 const randomHex = () => `#${Math.floor(Math.random() * 0x1000000).toString(16).padStart(6, "0").toUpperCase()}`
-const formatArea = (percentage: number) => percentage > 0 && percentage < 0.1 ? "<0.1%" : `${percentage.toFixed(1)}%`
-// "rgb(157, 213, 238)" reads as "157 213 238" beside its label.
+type AreaAnalysis = ImagePalette & { sourceImageUrl: string; isRegion: boolean }
 
-type AreaAnalysis = {
-  colors: Color[]
-  percentages: number[] | null
-  sourceImageUrl: string | null
-  isRegion: boolean
-}
-
-type ColorOrigin = "random" | "selected" | "pixel" | "palette"
-type ImageMode = "extract" | "pick"
+type ColorOrigin = "random" | "selected" | "pixel" | "palette" | "source"
+type Choice = { hex: string; origin: ColorOrigin }
 type WorkspaceSession = {
   paletteId: string
   colors: Color[]
@@ -70,7 +55,9 @@ type WorkspaceSession = {
   activeHex: string
   selectedIndex: number
   colorOrigin: ColorOrigin
-  imageMode: ImageMode
+  mode: Mode
+  otherChoice: Choice | null
+  tool: Tool
   areaAnalysis: AreaAnalysis | null
   extractionSource: string | null
 }
@@ -78,6 +65,10 @@ type WorkspaceSession = {
 // Keep an in-tab workspace across lab navigation without storing uploaded images
 // or transient selections on disk. Only client effects read/write this snapshot.
 let workspaceSession: WorkspaceSession | null = null
+
+function sameColors(a: Color[], b: Color[]) {
+  return a.length === b.length && a.every((color, i) => color.hex.toUpperCase() === b[i].hex.toUpperCase())
+}
 
 function makeColor(hex: string): Color {
   const rgb = hexToRgb(hex)
@@ -102,37 +93,48 @@ export function ColorLabWorkspace() {
   const copiedTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const [exportOpen, setExportOpen] = useState(false)
   const [busy, setBusy] = useState(false)
-  const [activeSection, setActiveSection] = useState<ShortcutId>("workspace")
-  const sectionLinks = useRef<Partial<Record<ShortcutId, HTMLAnchorElement | null>>>({})
+  const [mode, setMode] = useState<Mode>("image")
+  const otherChoice = useRef<Choice | null>(null)
+  const [tool, setTool] = useState<Tool>("color-image")
+  const [cropping, setCropping] = useState(false)
+  const [settingsOpen, setSettingsOpen] = useState(false)
   // The image stage grows with the viewport, like the stages of the other labs.
   const [stageHeight, setStageHeight] = useState(240)
   useEffect(() => {
-    const measure = () => setStageHeight(window.innerWidth < 760 ? 240 : Math.round(Math.min(400, Math.max(220, window.innerHeight - 600))))
+    const measure = () => setStageHeight(window.innerWidth < 800 ? 232 : Math.round(Math.min(352, Math.max(230, window.innerHeight - 556))))
     measure()
     window.addEventListener("resize", measure)
     return () => window.removeEventListener("resize", measure)
   }, [])
-  const [imageMode, setImageMode] = useState<ImageMode>("extract")
   const [histogram, setHistogram] = useState<LuminosityHistogram | null>(null)
   const [areaAnalysis, setAreaAnalysis] = useState<AreaAnalysis | null>(null)
-  const [areaBusy, setAreaBusy] = useState(false)
   const [canEyedrop, setCanEyedrop] = useState(false)
   const extractionSource = useRef<string | null>(null)
+  // One image, with at most 2 methods × 30 counts. Crops are never cached.
+  const wholeImageResults = useRef(new Map<string, ImagePalette>())
+  const sampleDraft = useRef<Color[] | null>(null)
   const paletteResize = useRef<{ paletteId: string; source: Color[]; lastOutput: Color[]; fallbackHex: string } | null>(null)
   const requestId = useRef(0)
-  const areaRequestId = useRef(0)
   const initialized = useRef(false)
   const colors = store.currentPalette?.colors ?? []
   const palette = store.currentPalette
+  const imageMode = mode === "image"
   const hasImage = Boolean(store.sourceImageUrl)
+  const landing = imageMode && !hasImage
+  const inPalette = colors.some(color => color.hex.toUpperCase() === activeHex)
+  const availableTools = TOOLS.filter(item => imageMode || !item.imageOnly)
   const displayedCount = hasImage ? Math.max(3, Math.min(32, store.colorCount)) : colors.length
   const countLabel = hasImage ? label("추출할 색 수", "Colors to extract") : label("팔레트 색 수", "Palette colors")
   const current = useMemo(() => colorFromHex(activeHex), [activeHex])
   const kept = savedColors.colors.includes(activeHex.toUpperCase())
   // Area belongs to the extracted image colors, not subsequent palette edits.
-  const currentArea = !busy && !areaBusy && hasImage && store.extractionMethod === "kmeans"
+  const currentArea = imageMode && hasImage
     && areaAnalysis && areaAnalysis.sourceImageUrl === store.sourceImageUrl
     ? areaAnalysis : null
+
+  const editedPalette = !!currentArea && !sameColors(currentArea.colors, store.originalColors)
+  const areaIndex = currentArea?.colors.findIndex(item => item.hex.toUpperCase() === activeHex) ?? -1
+  const share = currentArea?.areaPercentages?.[areaIndex]
 
   useEffect(() => {
     setCanEyedrop("EyeDropper" in window)
@@ -162,10 +164,13 @@ export function ColorLabWorkspace() {
         && workspaceSession.sourceImageUrl === current.sourceImageUrl
         ? workspaceSession : null
       const existing = currentPalette?.colors[0]?.hex
-      const first = restored?.activeHex ?? existing ?? randomHex()
+      const first = (restored?.activeHex ?? existing ?? randomHex()).toUpperCase()
       setColorOrigin(restored?.colorOrigin ?? (existing ? "palette" : "random"))
       setSelectedIndex(restored?.selectedIndex ?? 0)
-      setImageMode(restored?.imageMode ?? "extract")
+      const initialMode = restored?.mode ?? (existing && !current.sourceImageUrl && url.pathname === "/create" ? "manual" : "image")
+      otherChoice.current = restored?.otherChoice ?? null
+      setMode(initialMode)
+      setTool(restored?.tool ?? (initialMode === "manual" ? "color-edit" : "color-image"))
       setAreaAnalysis(restored?.areaAnalysis ?? null)
       setReady(true)
       setActiveHex(first)
@@ -175,8 +180,7 @@ export function ColorLabWorkspace() {
     if (usePaletteStore.persist.hasHydrated()) hydrate()
     const stop = usePaletteStore.persist.onFinishHydration(hydrate)
     const pendingRequest = requestId
-    const pendingAreaRequest = areaRequestId
-    return () => { stop(); pendingRequest.current++; pendingAreaRequest.current++ }
+    return () => { stop(); pendingRequest.current++ }
   }, [])
 
   useEffect(() => {
@@ -190,16 +194,11 @@ export function ColorLabWorkspace() {
       activeHex,
       selectedIndex,
       colorOrigin,
-      imageMode,
+      mode, tool, otherChoice: otherChoice.current,
       areaAnalysis,
       extractionSource: extractionSource.current,
     }
-  }, [ready, palette, store.sourceImageUrl, activeHex, selectedIndex, colorOrigin, imageMode, areaAnalysis, busy])
-
-  useEffect(() => {
-    setHexInput(activeHex)
-    setHexError(false)
-  }, [activeHex])
+  }, [ready, palette, store.sourceImageUrl, activeHex, selectedIndex, colorOrigin, mode, tool, areaAnalysis, busy])
 
   useEffect(() => {
     if (!store.sourceImageUrl) { setHistogram(null); return }
@@ -211,75 +210,81 @@ export function ColorLabWorkspace() {
 
   useEffect(() => () => { if (copiedTimer.current) clearTimeout(copiedTimer.current) }, [])
 
-  // Follow section positions, not clicks, so wheel/touch scrolling updates the menu too.
+  // Reopening a library item must never replace its edited palette with an extraction.
   useEffect(() => {
-    const sections = SHORTCUTS.map(item => ({ ...item, element: document.getElementById(item.panel)! }))
-    let frame = 0
-    const update = () => {
-      frame = 0
-      const offset = parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) || 0
-      const margin = parseFloat(getComputedStyle(sections[0].element).scrollMarginTop) || 0
-      const line = offset + margin + 24
-      let current = sections[0].id
-      for (const section of sections) {
-        if (section.element.getBoundingClientRect().top <= line) current = section.id
-      }
-      setActiveSection(current)
-    }
-    const schedule = () => { if (!frame) frame = requestAnimationFrame(update) }
-    const observer = new ResizeObserver(schedule)
-    sections.forEach(section => observer.observe(section.element))
-    window.addEventListener("scroll", schedule, { passive: true })
-    window.addEventListener("resize", schedule)
-    schedule()
-    return () => {
-      cancelAnimationFrame(frame)
-      observer.disconnect()
-      window.removeEventListener("scroll", schedule)
-      window.removeEventListener("resize", schedule)
-    }
-  }, [])
-
-  // Reveal the active shortcut horizontally on narrow screens without moving the page or focus.
-  useEffect(() => {
-    const link = sectionLinks.current[activeSection]
-    const menu = link?.parentElement
-    if (!link || !menu) return
-    const item = link.getBoundingClientRect(), bounds = menu.getBoundingClientRect()
-    if (item.left < bounds.left) menu.scrollLeft += item.left - bounds.left - 4
-    else if (item.right > bounds.right) menu.scrollLeft += item.right - bounds.right + 4
-  }, [activeSection])
-
-  useEffect(() => {
-    if (!ready) return
-    let frame = 0
-    const openAnchor = () => {
-      const anchor = window.location.hash.slice(1)
-      const section = TOOL_SECTIONS.find(item => item.id === SECTION_FOR_ANCHOR[anchor])
-      if (!section) return
-      cancelAnimationFrame(frame)
-      frame = requestAnimationFrame(() => {
-        const target = document.getElementById(anchor) ?? document.getElementById(section.panel)
-        target?.scrollIntoView({ block: "start" })
+    const src = store.sourceImageUrl
+    if (!ready || !src || areaAnalysis || busy) return
+    let cancelled = false
+    extractColorsWithArea(src, Math.max(3, store.colorCount), store.extractionMethod, true)
+      .then(result => {
+        if (cancelled) return
+        wholeImageResults.current.set(store.extractionMethod + store.colorCount, result)
+        setAreaAnalysis({ ...result, sourceImageUrl: src, isRegion: false })
       })
-    }
-    openAnchor()
-    window.addEventListener("hashchange", openAnchor)
-    return () => { cancelAnimationFrame(frame); window.removeEventListener("hashchange", openAnchor) }
-  }, [ready])
-
-  const focusSource = () => {
-    const source = document.getElementById("color-import")
-    source?.focus({ preventScroll: true })
-    source?.scrollIntoView({ block: "start" })
-  }
+      .catch(() => { if (!cancelled) addToast(ko ? "원본을 다시 열 수 없어요. 이미지를 다시 올려주세요." : "Could not reopen the source. Upload the image again.", "error") })
+    return () => { cancelled = true }
+  }, [ready, store.sourceImageUrl, store.colorCount, store.extractionMethod, busy, areaAnalysis, ko, addToast])
 
   const selectColor = (hex: string, index?: number, origin: ColorOrigin = index === undefined ? "selected" : "palette") => {
     selectionRevision.current++
     setColorOrigin(origin)
+    setHexError(false)
+    setHexInput(hex.toUpperCase())
     setActiveHex(hex.toUpperCase())
     if (index !== undefined) setSelectedIndex(index)
   }
+
+  const switchMode = (next: Mode) => {
+    if (mode === next || busy) return
+    const previous = otherChoice.current
+    otherChoice.current = { hex: activeHex, origin: colorOrigin }
+    if (previous) {
+      const index = colors.findIndex(color => color.hex.toUpperCase() === previous.hex)
+      selectColor(previous.hex, index < 0 ? undefined : index, previous.origin)
+    } else {
+      setHexError(false)
+      setHexInput(activeHex)
+    }
+    setMode(next)
+    setCropping(false)
+    setTool(next === "manual" ? "color-edit" : "color-image")
+  }
+
+  const goTo = (target: string) => {
+    requestAnimationFrame(() => {
+      const node = document.getElementById(target)
+      node?.focus({ preventScroll: true })
+      node?.scrollIntoView({ block: "start" })
+    })
+  }
+
+  const openTool = (next: Tool) => {
+    setTool(next)
+    goTo("color-tools")
+  }
+
+  // Keep bookmarks to individual experiments and palette editing usable.
+  useEffect(() => {
+    if (!ready) return
+    const openAnchor = () => {
+      const hasImage = !!usePaletteStore.getState().sourceImageUrl
+      const hash = window.location.hash.slice(1)
+      const key = LEGACY[hash] ?? hash
+      const item = TOOLS.find(entry => entry.id === key)
+      const source = item?.imageOnly || key === "color-import"
+      const needsColor = item || key === "color-explore" || key === "color-analyze"
+      if (source) setMode("image")
+      else if (key === "color-explore" || (!hasImage && needsColor)) setMode("manual")
+      if (item) setTool(item.id)
+      else if (source) setTool("color-image")
+      else if (key === "color-explore" || (!hasImage && needsColor)) setTool("color-edit")
+      if (source && !hasImage) goTo("color-import")
+      else if (item || needsColor || source || key === "color-workspace") goTo(hash)
+    }
+    openAnchor()
+    window.addEventListener("hashchange", openAnchor)
+    return () => window.removeEventListener("hashchange", openAnchor)
+  }, [ready])
 
   const changeColors = (next: Color[], index: number) => {
     paletteResize.current = null
@@ -324,87 +329,102 @@ export function ColorLabWorkspace() {
   }
 
   const eyedrop = async () => {
+    const revision = selectionRevision.current
     const Picker = (window as unknown as { EyeDropper?: new () => { open: () => Promise<{ sRGBHex: string }> } }).EyeDropper
     if (!Picker) return
-    try { selectColor((await new Picker().open()).sRGBHex) } catch { /* Escape cancels picking. */ }
+    try {
+      const result = await new Picker().open()
+      if (revision === selectionRevision.current) selectColor(result.sRGBHex)
+    } catch { /* Escape cancels picking. */ }
   }
 
-  const runExtraction = useCallback(async (src: string, count?: number, method?: "histogram" | "kmeans") => {
+  const runExtraction = async (src: string, options: {
+    count?: number
+    method?: "histogram" | "kmeans"
+    newImage?: boolean
+    example?: ImagePalette
+    index?: number
+  } = {}) => {
     const id = ++requestId.current
     const selectionAtStart = selectionRevision.current
-    areaRequestId.current++
-    setAreaBusy(false)
+    const state = usePaletteStore.getState()
+    const sourceImageUrl = options.newImage ? src : state.sourceImageUrl
+    if (!sourceImageUrl) return
+    const count = Math.max(3, Math.min(32, options.count ?? state.colorCount))
+    const method = options.method ?? state.extractionMethod
     setBusy(true)
-    setAreaAnalysis(null)
     try {
-      const state = usePaletteStore.getState()
-      const extractionCount = Math.max(3, Math.min(32, count ?? state.colorCount))
-      state.setColorCount(extractionCount)
-      const extractionMethod = method ?? state.extractionMethod
-      const result = await extractColorsWithArea(src, extractionCount, extractionMethod)
+      const key = method + count
+      const cached = !options.newImage && src === sourceImageUrl ? wholeImageResults.current.get(key) : undefined
+      const result = options.example ?? cached ?? await extractColorsWithArea(src, count, method, true)
       if (id !== requestId.current) return
-      state.setOriginalColors(result.colors)
-      if (extractionMethod === "kmeans") setAreaAnalysis({
-        colors: result.colors,
-        percentages: result.areaPercentages,
-        sourceImageUrl: state.sourceImageUrl,
-        isRegion: src !== state.sourceImageUrl,
-      })
-      const updatedColors = usePaletteStore.getState().currentPalette?.colors ?? []
-      const selectionUnchanged = selectionAtStart === selectionRevision.current
-      setSelectedIndex(index => selectionUnchanged ? 0 : Math.max(0, Math.min(index, updatedColors.length - 1)))
-      const first = updatedColors[0]
-      if (first && selectionUnchanged) { setActiveHex(first.hex); setColorOrigin("palette") }
+      if (!result.areaPercentages || result.colors.length === 0) {
+        addToast(ko ? "분석할 색이 없어요. 투명하지 않은 부분을 골라주세요." : "No visible colors. Choose a less transparent area.", "error")
+        return
+      }
+      // Commit only a successful extraction. A new image never reuses a saved palette's ID.
+      if (options.count) state.setColorCount(count)
+      if (options.method) state.setExtractionMethod(method)
+      if (options.newImage) {
+        const now = new Date().toISOString()
+        state.setCurrentPalette({ id: generateId(), name: "Untitled Palette", colors: [], style: "original", tags: [], createdAt: now, updatedAt: now })
+        wholeImageResults.current.clear()
+        state.setSourceImageUrl(src)
+        state.updateColors(result.colors)
+        sampleDraft.current = options.example?.colors ?? null
+        setTool("color-image")
+        setCropping(false)
+        goTo("color-workspace")
+      } else if (!editedPalette) {
+        // Once the user changes a swatch, their palette is independent of the source.
+        state.setOriginalColors(result.colors)
+      }
+      if (src === sourceImageUrl) wholeImageResults.current.set(key, result)
+      extractionSource.current = src
+      paletteResize.current = null
+      setAreaAnalysis({ ...result, sourceImageUrl, isRegion: src !== sourceImageUrl })
+      const index = options.index ?? 0
+      if (selectionRevision.current === selectionAtStart) {
+        selectColor(result.colors[index].hex, editedPalette ? undefined : index, "source")
+      } else if (!editedPalette) setSelectedIndex(i => Math.min(i, result.colors.length - 1))
     } catch {
       if (id === requestId.current) addToast(ko ? "이미지에서 색을 추출하지 못했어요. 다른 이미지를 시도해주세요." : "Could not extract colors. Try another image.", "error")
     } finally { if (id === requestId.current) setBusy(false) }
-  }, [addToast, ko])
-
-  const analyzeArea = async () => {
-    const state = usePaletteStore.getState()
-    const sourceImageUrl = state.sourceImageUrl
-    const src = extractionSource.current ?? sourceImageUrl
-    if (!sourceImageUrl || !src) return
-    const id = ++areaRequestId.current
-    setAreaBusy(true)
-    try {
-      // This is image analysis only. Palette colors, original colors, style,
-      // selected color, and extraction settings must remain exactly as edited.
-      const result = await extractColorsWithArea(src, Math.max(3, Math.min(32, state.colorCount)), "kmeans")
-      if (id !== areaRequestId.current || sourceImageUrl !== usePaletteStore.getState().sourceImageUrl) return
-      setAreaAnalysis({ colors: result.colors, percentages: result.areaPercentages, sourceImageUrl, isRegion: src !== sourceImageUrl })
-    } catch {
-      if (id === areaRequestId.current) addToast(label("이미지의 면적을 분석하지 못했어요. 다시 시도해주세요.", "Could not analyze image areas. Please try again."), "error")
-    } finally { if (id === areaRequestId.current) setAreaBusy(false) }
   }
 
-  const loadImage = (url: string) => {
-    paletteResize.current = null
-    store.setSourceImageUrl(url)
-    extractionSource.current = url
-    void runExtraction(url)
+  const loadImage = (url: string, example?: ImagePalette, index = 0) => {
+    const saved = store.savedPalettes.find(item => item.id === palette?.id)
+    const unchanged = saved && saved.name === palette?.name && sameColors(saved.colors, colors)
+    const untouchedExample = sampleDraft.current === colors && palette?.name === "Untitled Palette"
+    if (colors.length && !unchanged && !untouchedExample && !window.confirm(label("새 이미지로 작업 팔레트를 바꿀까요? 저장하지 않은 편집 내용은 사라집니다.", "Replace the working palette with this image? Unsaved edits will be lost."))) return
+    void runExtraction(url, { newImage: true, example, index, ...(example ? { count: 5, method: "kmeans" } : {}) })
   }
 
   const clearImage = () => {
     requestId.current++
-    areaRequestId.current++
-    setAreaBusy(false)
     setBusy(false)
+    setCropping(false)
+    setSettingsOpen(false)
     setAreaAnalysis(null)
     paletteResize.current = null
     extractionSource.current = null
+    wholeImageResults.current.clear()
     store.setSourceImageUrl(null)
+    if (palette?.sourceImageUrl) store.setCurrentPalette({ ...palette, sourceImageUrl: undefined })
+    setTool("color-image")
+    goTo("color-workspace")
   }
 
-  const changeMethod = (method: "histogram" | "kmeans") => {
-    store.setExtractionMethod(method)
-    if (extractionSource.current) void runExtraction(extractionSource.current, undefined, method)
+  const replaceWithExtraction = () => {
+    if (!currentArea?.areaPercentages) return
+    if (colors.length && !window.confirm(label("작업 팔레트를 추출한 색으로 교체할까요? 저장하지 않은 편집 내용은 사라집니다.", "Replace the working palette with the extracted colors? Unsaved edits will be lost."))) return
+    changeColors(currentArea.colors, Math.max(0, areaIndex))
   }
 
   const changeCount = (count: number) => {
     const state = usePaletteStore.getState()
     if (state.sourceImageUrl) {
-      void runExtraction(extractionSource.current ?? state.sourceImageUrl, count)
+      void runExtraction(extractionSource.current ?? state.sourceImageUrl, { count })
       return
     }
     const current = state.currentPalette
@@ -436,9 +456,10 @@ export function ColorLabWorkspace() {
 
   const currentPaletteForExport = palette?.colors.length ? { ...palette, sourceImageUrl: store.sourceImageUrl || palette.sourceImageUrl } : null
   const originText = colorOrigin === "random" ? label("무작위 색", "Random color")
-    : colorOrigin === "pixel" ? label("이미지에서 선택", "From the image")
-    : colorOrigin === "palette" ? label("팔레트에서 선택", "From the palette")
-    : label("직접 고른 색", "Chosen color")
+    : colorOrigin === "source" ? label("추출한 색", "Extracted")
+    : colorOrigin === "pixel" ? label("이미지에서 선택", "Pixel")
+    : colorOrigin === "palette" ? label("팔레트에서 선택", "Palette")
+    : label("직접 고른 색", "Picked")
 
   const countControl = (
     <label className="cl-range" htmlFor="extract-count">
@@ -448,172 +469,231 @@ export function ColorLabWorkspace() {
     </label>
   )
 
-  const panelContent = (id: ToolSectionId) => {
-    switch (id) {
-      case "analyze":
-        return <ColorLabTools overview hex={activeHex} mode="analyze" analysisSection="all" onSelectColor={selectColor}/>
-      case "combine":
-        return <ColorLabTools overview hex={activeHex} mode="compose" composeSection="combine" onSelectColor={selectColor} onAddColors={ready && !busy ? addColors : undefined}/>
-      case "shade":
-        return <ColorLabTools overview hex={activeHex} mode="compose" composeSection="shade" onSelectColor={selectColor} onAddColors={ready && !busy ? addColors : undefined} extraCard={<ColorSphereStudy hex={activeHex} onSelectColor={selectColor} />}/>
-      case "image":
-        return hasImage ? <div className="cl-grid cl-grid-image">
-          <section className="cl-card cl-area" aria-labelledby="cl-area-title" aria-busy={busy || areaBusy}>
-            <header className="cl-card-head"><h3 id="cl-area-title">{label("색별 면적", "Color areas")}</h3>{currentArea?.percentages && <span className="cl-meta">{currentArea.isRegion ? label("선택 영역 기준", "Selected region") : label("전체 이미지 기준", "Whole image")}</span>}</header>
-            {store.extractionMethod !== "kmeans" ? <div className="cl-card-empty">
-              <p>{label("면적 기반 · K-Means로 추출하면 색마다 차지하는 면적을 볼 수 있어요.", "Extract with Area-based · K-Means to see how much of the image each color covers.")}</p>
-              <button type="button" className="cl-btn" disabled={busy} onClick={() => changeMethod("kmeans")}>{label("K-Means로 다시 추출", "Re-extract with K-Means")}</button>
-            </div> : currentArea?.percentages ? <>
-              <div className="palette-area-bar" aria-hidden="true">{currentArea.colors.map((color, index) => <span key={index} style={{ backgroundColor: color.hex, width: `${currentArea.percentages![index]}%` }} />)}</div>
-              <ul className="palette-area-legend">{currentArea.colors.map((color, index) => <li key={index}><span className="palette-area-chip" style={{ background: color.hex }} aria-hidden="true"/><code>{color.hex}</code><strong>{formatArea(currentArea.percentages![index])}</strong></li>)}</ul>
-              <p className="cl-note">{label("축소한 원본 이미지에서 비슷한 색을 묶은 추정치예요. 팔레트 편집과는 별개이며, 불투명도 50% 미만은 제외합니다.", "Estimated from similar colors in a reduced source image, independently of palette edits. Pixels below 50% opacity are excluded.")}</p>
-            </> : <div className="cl-card-empty">
-              <p>{busy || areaBusy ? label("색과 면적을 분석하고 있어요…", "Analyzing colors and area…") : currentArea ? label("분석할 불투명 픽셀이 없어 면적을 계산할 수 없어요.", "No opaque pixels are available to measure.") : label("이미지의 원래 색을 분석해 면적 비율을 확인하세요. 편집한 팔레트는 유지됩니다.", "Analyze source-image colors to see their area proportions. Your edited palette stays unchanged.")}</p>
-              {!busy && !areaBusy && !currentArea && <button type="button" className="cl-btn" onClick={() => void analyzeArea()}>{label("면적 다시 분석", "Analyze area again")}</button>}
-            </div>}
-          </section>
-          <div id="color-value-study" tabIndex={-1} className="cl-card cl-value"><ImageValueStudy imageUrl={store.sourceImageUrl} headingLevel={3}/></div>
-          {histogram && <section className="cl-card cl-histogram" aria-labelledby="cl-histogram-title">
-            <header className="cl-card-head"><h3 id="cl-histogram-title">{label("밝기 분포", "Brightness")}</h3></header>
-            <HistogramSection histogram={histogram}/>
-            <p className="cl-note">{label("가중 RGB로 계산해 ‘명암별 면적’과 수치가 다를 수 있어요.", "Computed from weighted RGB, so values may differ from Light & dark areas.")}</p>
-          </section>}
-          <div className="cl-card cl-ascii"><AsciiStudy imageUrl={store.sourceImageUrl} palette={palette} onImport={focusSource} /></div>
-        </div> : <div className="cl-card cl-panel-empty">
-          <p>{label("이미지를 올리면 색별 면적, 명암, 밝기 분포, 아스키 아트를 볼 수 있어요.", "Upload an image to see color areas, values, brightness and ASCII art.")}</p>
-          <button type="button" className="cl-btn cl-btn-primary" onClick={focusSource}>{label("이미지 올리기", "Upload an image")}</button>
+  const paletteEditor = (
+    <section tabIndex={-1} className="cl-card cl-palette" aria-labelledby="cl-palette-title">
+      <header className="cl-card-head">
+        <div className="cl-palette-title">
+          <h2 id="cl-palette-title" className="cl-label">{label("작업 팔레트", "Working palette")}</h2>
+          {colors.length > 0 && <input className="cl-palette-name" aria-label={label("팔레트 이름", "Palette name")} value={palette?.name ?? "Untitled Palette"} onChange={event => { if (palette) store.setCurrentPalette({ ...palette, name: event.target.value }) }} maxLength={80}/>}
+          <span className="cl-count" aria-label={label(`${colors.length}색`, `${colors.length} colors`)}>{colors.length}</span>
         </div>
-      case "study":
+        <div id="color-save" className="cl-palette-actions">
+          {editedPalette && currentArea?.areaPercentages && <button type="button" className="cl-btn" disabled={busy} onClick={replaceWithExtraction}>{label("추출한 색으로 교체", "Use extracted colors")}</button>}
+          {colors.length > 0 && <>
+            <button type="button" className="cl-btn" onClick={() => setExportOpen(true)} title={label("PNG · JSON · CSS · SCSS로 내보내기", "Export as PNG, JSON, CSS or SCSS")}><ArrowDownToLine size={15} aria-hidden="true"/>{label("내보내기", "Export")}</button>
+            <button type="button" className="cl-btn cl-btn-primary" onClick={savePalette} title={label("이 브라우저의 라이브러리에 보관", "Keep in this browser's library")}>{label("저장", "Save")}</button>
+          </>}
+        </div>
+      </header>
+      {colors.length > 0 ? <>
+        <div className="palette-canvas" role="group" aria-label={label("편집할 팔레트 색", "Editable palette colors")}>
+          {colors.map((color, index) => <button key={index} type="button" aria-label={`${label("편집할 색 선택", "Select color to edit")} ${index + 1} · ${color.hex}`} aria-pressed={selectedIndex === index && activeHex.toUpperCase() === color.hex.toUpperCase()} onClick={() => selectColor(color.hex, index)}><span className="palette-canvas-color" style={{ background: color.hex }}/><span><b>{String(index + 1).padStart(2, "0")}</b><code>{color.hex}</code></span></button>)}
+        </div>
+        <div className="cl-palette-edit">
+          <PaletteEditor dense colors={colors} selectedIndex={selectedIndex} onSelect={index => selectColor(colors[index].hex, index)} onChange={changeColors} fallbackHex={activeHex}/>
+          {colors[selectedIndex] && activeHex.toUpperCase() !== colors[selectedIndex].hex.toUpperCase() && <button type="button" className="cl-btn cl-replace" onClick={() => changeColors(colors.map((color, index) => index === selectedIndex ? makeColor(activeHex) : color), selectedIndex)}><span className="cl-chip-dot" style={{ background: activeHex }} aria-hidden="true"/>{label(`${selectedIndex + 1}번을 현재 색으로 교체`, `Replace ${selectedIndex + 1} with the current color`)}</button>}
+        </div>
+        <div className="cl-palette-foot">
+          <div className="cl-palette-style"><StyleFilter dense currentStyle={store.currentStyle} onStyleChange={style => { requestId.current++; setBusy(false); store.setCurrentStyle(style); const updated = usePaletteStore.getState().currentPalette?.colors[selectedIndex]; if (updated) selectColor(updated.hex, selectedIndex) }} customSettings={store.customSettings} onCustomSettingsChange={settings => { requestId.current++; setBusy(false); store.setCustomSettings(settings); const updated = usePaletteStore.getState().currentPalette?.colors[selectedIndex]; if (updated) selectColor(updated.hex, selectedIndex) }} /></div>
+          {!hasImage && countControl}
+        </div>
+        {store.savedPalettes.length > 0 && <div className="cl-recent">
+          <h3 className="cl-label">{label("최근 저장", "Recently saved")}</h3>
+          <div className="saved-palette-row">{store.savedPalettes.slice(-4).reverse().map(item => <Link key={item.id} href={`/palette/${item.id}`} className="saved-palette-card"><div>{item.colors.map((color, index) => <span key={index} style={{ background: color.hex }}/>)}</div><p>{item.name}<span>{item.colors.length}</span></p></Link>)}</div>
+        </div>}
+      </> : <p className="cl-empty-palette" role="status">
+        {busy ? label("이미지 색 추출 중…", "Extracting colors…") : label("색을 고른 뒤 ‘팔레트에 추가’를 눌러보세요.", "Pick a color and select ‘Add to palette’.")}
+      </p>}
+    </section>
+  )
+
+  const selectedColor = (
+    <section id="color-analyze" className="cl-card cl-current" tabIndex={-1} aria-labelledby="cl-current-title">
+      <header className="cl-card-head">
+        <h2 id="cl-current-title" className="cl-label">{label("선택한 색", "Selected color")}</h2>
+        <span className="cl-meta">{share === undefined ? originText : label("면적 ", "Area ") + formatArea(share)}</span>
+        <button type="button" className="cl-icon" aria-pressed={kept} onClick={() => savedColors.toggle(activeHex)}
+          aria-label={kept ? label("보관한 색에서 빼기", "Remove from favorites") : label("현재 색 보관", "Keep this color")}>
+          <Star size={18} fill={kept ? "currentColor" : "none"}/>
+        </button>
+      </header>
+      <div className="cl-color-choice">
+        <div className="cl-swatch" style={{ backgroundColor: activeHex }}>
+          {!imageMode && <input type="color" aria-label={label("시스템 색상 선택기", "System color picker")} value={activeHex} onChange={event => selectColor(event.target.value)}/>}
+        </div>
+        <div className="cl-color-info">
+          {imageMode ? <code className="cl-hex" aria-live="polite">{activeHex}</code> :
+            <form onSubmit={event => { event.preventDefault(); commitHex() }}>
+              <label className="sr-only" htmlFor="selected-color-hex">{label("현재 색 HEX", "Current color HEX")}</label>
+              <input id="selected-color-hex" className="cl-hex" aria-invalid={hexError} value={hexInput} onChange={event => setHexInput(event.target.value)}
+                onBlur={commitHex} maxLength={7} spellCheck={false} autoComplete="off"/>
+            </form>}
+          <p className="cl-name">{ta("family." + hueFamily(current))} · {ta("temp." + colorTemperature(current))}</p>
+        </div>
+        <button type="button" className="cl-icon" onClick={() => void copy(activeHex, "hex")}
+          aria-label={label("HEX 복사", "Copy HEX")} title={label("HEX 복사", "Copy HEX")}>
+          {copied === "hex" ? <Check size={18}/> : <Copy size={18}/>}
+        </button>
+      </div>
+      {hexError && <p className="cl-error" role="alert">{label("HEX는 #A8B5A2처럼 3자리 또는 6자리로 입력해주세요.", "Enter a 3- or 6-digit HEX, such as #A8B5A2.")}</p>}
+      <ColorLabTools overview hex={activeHex} mode="analyze" onSelectColor={selectColor}/>
+      <div className="cl-add-row">
+        {!inPalette && <button type="button" className="cl-btn cl-btn-primary" disabled={!ready || busy} onClick={() => addColors([activeHex])}>
+          <Plus size={16} aria-hidden="true"/>{label("팔레트에 추가", "Add to palette")}
+        </button>}
+        {colors.length > 0 && <button type="button" className="cl-btn" onClick={() => openTool("color-edit")}>
+          {inPalette ? label("팔레트 편집", "Edit palette") : label("팔레트", "Palette")} · {colors.length}
+        </button>}
+        {inPalette && <button type="button" className="cl-btn" onClick={() => setExportOpen(true)}>
+          <ArrowDownToLine size={16} aria-hidden="true"/>{label("내보내기", "Export")}
+        </button>}
+      </div>
+    </section>
+  )
+
+  const sourceImage = store.sourceImageUrl
+  const imageSource = sourceImage && (
+    <section className="cl-card cl-source" id="color-import" tabIndex={-1} aria-labelledby="cl-source-title" aria-busy={busy}>
+      <header className="cl-card-head">
+        <h2 id="cl-source-title" className="cl-label">{label("이미지에서 색 선택", "Pick a color")}</h2>
+        <div className="cl-head-tools">
+          {!cropping && <button type="button" className="cl-btn" onClick={() => setCropping(true)} disabled={busy}>
+            <Crop size={16} aria-hidden="true"/>{label("영역 선택", "Region")}
+          </button>}
+          <button type="button" className="cl-btn cl-btn-ghost cl-change-image" onClick={clearImage}>
+            <Upload size={16} aria-hidden="true"/>{label("새 이미지", "New image")}
+          </button>
+        </div>
+      </header>
+      <div className="image-workbench" style={{ "--cl-stage": stageHeight + "px" } as CSSProperties}>
+        {cropping ? <ImageSelector imageUrl={sourceImage} maxHeight={stageHeight} onCancel={() => setCropping(false)}
+          onSelectionComplete={src => { setCropping(false); void runExtraction(src) }}/> :
+          <ImagePicker src={sourceImage} activeHex={activeHex} onPick={hex => selectColor(hex, undefined, "pixel")}/>}
+      </div>
+      <div className="cl-area-head">
+        <h3>{currentArea?.isRegion ? label("영역 내 비율", "Region") : label("색별 면적", "Color shares")}</h3>
+        <span role="status">{busy && label("추출 중…", "Extracting…")}</span>
+        {currentArea?.isRegion && <button type="button" className="cl-btn cl-btn-ghost" disabled={busy}
+          onClick={() => void runExtraction(sourceImage)}>{label("전체로 복원", "Reset")}</button>}
+        <button type="button" className="cl-btn cl-btn-ghost" aria-expanded={settingsOpen} aria-controls="cl-extraction-settings" onClick={() => setSettingsOpen(open => !open)}>
+          {label("추출 설정", "Settings")}<ChevronDown size={15} aria-hidden="true"/>
+        </button>
+      </div>
+      {currentArea?.areaPercentages && <ImagePaletteStrip result={currentArea} activeHex={activeHex}
+        onSelect={i => {
+          const hex = currentArea.colors[i].hex
+          const index = colors.findIndex(color => color.hex.toUpperCase() === hex.toUpperCase())
+          selectColor(hex, index < 0 ? undefined : index, "source")
+        }}/>}
+      <div id="cl-extraction-settings" hidden={!settingsOpen}>
+        {currentArea?.areaPercentages && <div className="cl-proportions" aria-hidden="true">
+          {currentArea.colors.map((item, index) => <span key={index} style={{ backgroundColor: item.hex, flex: currentArea.areaPercentages?.[index] }}/>)}
+        </div>}
+        <div className="cl-source-controls">
+          {countControl}
+          <label className="cl-select">
+            <span>{label("추출 방식", "Method")}</span>
+            <select value={store.extractionMethod} onChange={event => void runExtraction(extractionSource.current ?? sourceImage, { method: event.target.value as "histogram" | "kmeans" })}>
+              <option value="kmeans">{label("비슷한 색 묶기", "Similar colors")} · K-Means</option>
+              <option value="histogram">{label("색상 분포", "Hue histogram")}</option>
+            </select>
+          </label>
+        </div>
+        <p className="cl-note">{label("불투명도 50% 이상인 픽셀을 기준으로 면적을 추정해요.", "Shares are estimated from pixels with at least 50% opacity.")}</p>
+      </div>
+    </section>
+  )
+
+  const manualSource = (
+    <section className="cl-card cl-source" id="color-explore" tabIndex={-1} aria-labelledby="cl-picker-title">
+      <header className="cl-card-head">
+        <h2 id="cl-picker-title" className="cl-label">{label("색 고르기", "Color picker")}</h2>
+        <div className="cl-head-tools">
+          <button type="button" className="cl-btn" onClick={() => selectColor(randomHex(), undefined, "random")}><Shuffle size={16} aria-hidden="true"/>{label("무작위", "Random")}</button>
+          {canEyedrop && <button type="button" className="cl-btn" onClick={eyedrop}><Pipette size={16} aria-hidden="true"/>{label("스포이트", "Eyedropper")}</button>}
+        </div>
+      </header>
+      <ColorPickerPad hex={activeHex} onSelect={hex => selectColor(hex)}/>
+      {savedColors.colors.length > 0 && <div className="cl-kept">
+        <h3 className="cl-label">{label("보관한 색", "Kept colors")}</h3>
+        <div className="favorite-colors">{savedColors.colors.map(hex => <button key={hex} type="button" title={hex} aria-label={label("색 선택 ", "Select color ") + hex} aria-pressed={hex === activeHex} style={{ background: hex }} onClick={() => selectColor(hex)}/>)}</div>
+      </div>}
+    </section>
+  )
+
+  const renderTool = () => {
+    switch (tool) {
+      case "color-edit":
+        return paletteEditor
+      case "color-image":
+        return <>
+          {currentArea?.isRegion && <p className="cl-note">{label("명암과 밝기 분포는 이미지 전체 기준이에요.", "Value and brightness charts use the whole image.")}</p>}
+          <div className="cl-grid cl-grid-image">
+            <div id="color-value-study" tabIndex={-1} className="cl-card cl-value"><ImageValueStudy imageUrl={sourceImage} headingLevel={3}/></div>
+            {histogram && <section className="cl-card cl-histogram" aria-labelledby="cl-histogram-title">
+              <header className="cl-card-head"><h3 id="cl-histogram-title">{label("밝기 분포", "Brightness")}</h3></header>
+              <HistogramSection histogram={histogram}/>
+              <p className="cl-note">{label("가중 RGB로 계산해 ‘명암별 면적’과 수치가 다를 수 있어요.", "Computed from weighted RGB, so values may differ from Light & dark areas.")}</p>
+            </section>}
+          </div>
+          <p className="cl-footnote" id="color-composition"><Link href="/composition#composition-image">{label("Composition Lab에서 구도와 명암 덩어리 살펴보기", "Explore composition and value masses in Composition Lab")} ↗</Link></p>
+        </>
+      case "color-compose":
+      case "color-shade":
+        return <ColorLabTools overview hex={activeHex} mode="compose" composeSection={tool === "color-compose" ? "combine" : "shade"}
+          onSelectColor={selectColor} onAddColors={ready && !busy ? addColors : undefined}
+          extraCard={tool === "color-shade" ? <ColorSphereStudy hex={activeHex} onSelectColor={selectColor}/> : undefined}/>
+      case "color-study":
         return <div className="cl-grid cl-grid-study"><ColorAttributeStudy hex={activeHex} onSelectColor={selectColor}/><ColorLightingStudy hex={activeHex} onSelectColor={selectColor}/></div>
+      case "color-ascii":
+        return <div className="cl-card cl-ascii"><AsciiStudy imageUrl={sourceImage} palette={palette} onImport={clearImage}/></div>
     }
   }
 
-  const panelFootnote = (id: ToolSectionId) => id === "study"
-    ? <p className="cl-footnote">{label("형태의 명암을 봤다면, 이미지 전체의 밝고 어두운 면적도 비교해보세요.", "After studying a form, compare the light and dark areas across an image.")} <a href="#color-image">{label("이미지 분석으로", "Go to image analysis")} →</a></p>
-    : id === "image"
-    ? <p className="cl-footnote" id="color-composition">{label("구도 · 명암 덩어리 실험은 Composition Lab에서 할 수 있어요.", "Frame and value-mass experiments live in Composition Lab.")} <Link href="/composition#composition-image">Composition Lab ↗</Link></p>
-    : null
-
   return (
-    <section className="color-lab" data-lab="color">
+    <section className="color-lab" data-lab="color" id="color-workspace" tabIndex={-1}>
       <header className="cl-title">
         <h1>Color <b>Lab</b></h1>
+        <div className="cl-modes" role="group" aria-label={label("색을 고르는 방법", "Color source")}>
+          <button type="button" disabled={busy} aria-pressed={imageMode} onClick={() => switchMode("image")}>
+            <ImageIcon size={18} aria-hidden="true"/>{label("이미지 분석", "Image analysis")}
+          </button>
+          <button type="button" disabled={busy} aria-pressed={!imageMode} onClick={() => switchMode("manual")}>
+            <Pipette size={18} aria-hidden="true"/>{label("직접 색 고르기", "Color picker")}
+          </button>
+        </div>
+        <Link href="/library" className="cl-btn cl-btn-ghost cl-library" aria-label={label("라이브러리", "Library")}>
+          <Library size={18} aria-hidden="true"/><span>{label("라이브러리", "Library")}</span>
+        </Link>
       </header>
-      <div className="cl-tabbar">
-        <nav className="cl-tabs" aria-label={label("도구 바로가기", "Tool shortcuts")}>
-          {SHORTCUTS.map(item => <a key={item.id} ref={element => { sectionLinks.current[item.id] = element }} href={`#${item.panel}`} aria-current={activeSection === item.id ? "location" : undefined}>
-            {ko ? item.ko : <><span className="cl-long-name">{item.en}</span><span className="cl-short-name">{SHORT_NAMES[item.id]}</span></>}
-          </a>)}
-        </nav>
-        <label className="cl-current-chip" title={label("현재 색", "Current color")}><input type="color" aria-label={label("빠른 색 선택", "Quick color picker")} value={activeHex} onChange={event => selectColor(event.target.value)}/><code>{activeHex}</code></label>
-      </div>
-
-      <div id="color-workspace" tabIndex={-1} className="cl-workspace">
-        <aside id="color-explore" tabIndex={-1} className="cl-card cl-current" aria-labelledby="cl-current-title" aria-busy={!ready}>
-          <header className="cl-card-head">
-            <h2 id="cl-current-title" className="cl-label">{label("현재 색", "Current color")}</h2>
-            <span className="cl-meta">{originText}</span>
-          </header>
-          <div className="cl-color-choice">
-            <label className="cl-swatch-label">
-              <span aria-hidden="true">{label("색 고르기", "Pick color")}</span>
-              <input className="cl-current-swatch" type="color" aria-label={label("현재 색 고르기", "Pick the current color")} value={activeHex} onChange={event => selectColor(event.target.value)} />
-            </label>
-            <div className="cl-color-info">
-              <div className="cl-hex-row">
-                <form onSubmit={event => { event.preventDefault(); commitHex() }}><label className="sr-only" htmlFor="selected-color-hex">{label("현재 색 HEX", "Current color HEX")}</label><input id="selected-color-hex" className="cl-hex" aria-invalid={hexError} value={hexInput} onChange={event => setHexInput(event.target.value)} onBlur={commitHex} maxLength={7} spellCheck={false} /></form>
-                <button type="button" className="cl-icon" onClick={() => void copy(activeHex, "hex")} aria-label={label("HEX 복사", "Copy HEX")} title={label("HEX 복사", "Copy HEX")}>{copied === "hex" ? <Check size={16}/> : <Copy size={16}/>}</button>
-              </div>
-              {hexError && <p className="cl-error" role="alert">{label("HEX는 #A8B5A2처럼 3자리 또는 6자리로 입력해주세요.", "Enter a 3- or 6-digit HEX, such as #A8B5A2.")}</p>}
-              <p className="cl-name"><strong>{ta(`family.${hueFamily(current)}`)}</strong><span>{ta(`temp.${colorTemperature(current)}`)}</span></p>
+      {landing ? <>
+        <div className="cl-start" id="color-import" tabIndex={-1} aria-busy={busy}>
+          <ImageUploader lab onImageLoad={url => loadImage(url)}/>
+          <ImageExample onOpen={(result, index) => loadImage(SAMPLE_IMAGE, result, index)}/>
+        </div>
+        {busy && <p role="status" className="cl-note">{label("이미지 분석 중…", "Analyzing image…")}</p>}
+        {ready && colors.length > 0 && <button type="button" className="cl-resume" onClick={() => switchMode("manual")}>
+          <span aria-hidden="true">{colors.map((color, i) => <span key={i} style={{ background: color.hex }}/>)}</span>
+          {label("작업 팔레트 이어서 편집", "Continue editing your palette")} · {colors.length}
+        </button>}
+      </> : <>
+        <div className="cl-workspace">
+          {imageMode ? imageSource : manualSource}
+          {selectedColor}
+        </div>
+        <section className="cl-tools" id="color-tools" tabIndex={-1} aria-label={label("색 도구", "Color tools")}>
+          <div className="cl-tabbar">
+            <div className="cl-tabs" role="group" aria-label={label("도구 선택", "Choose a tool")}>
+              {availableTools.map(item => <button key={item.id} type="button" aria-pressed={tool === item.id}
+                onClick={() => setTool(item.id)}>{ko ? item.ko : item.en}</button>)}
             </div>
-          </div>
-          <div className="cl-add-row">
-            <button type="button" className="cl-btn cl-btn-primary" disabled={!ready || busy} onClick={() => addColors([activeHex])}>
-              <Plus size={16} aria-hidden="true"/>{label("팔레트에 추가", "Add to palette")}
+            <button type="button" className="cl-current-chip" onClick={() => goTo("color-analyze")} aria-label={label("선택한 색 보기 ", "Inspect color ") + activeHex}>
+              <span className="cl-chip-dot" style={{ background: activeHex }}/><code>{activeHex}</code><ArrowUp size={15} aria-hidden="true"/>
             </button>
-            {colors.length > 0 && <a href="#color-edit" className="cl-btn">{label("팔레트 보기", "Palette")} · {colors.length}</a>}
           </div>
-          <div className="cl-round-actions">
-            <button type="button" onClick={() => selectColor(randomHex(), undefined, "random")}><span aria-hidden="true"><Shuffle size={18}/></span>{label("다른 색", "Random")}</button>
-            {canEyedrop && <button type="button" onClick={eyedrop}><span aria-hidden="true"><Pipette size={18}/></span>{label("스포이트", "Eyedropper")}</button>}
-            <button type="button" aria-pressed={kept} onClick={() => savedColors.toggle(activeHex)} aria-label={kept ? label("보관한 색에서 빼기", "Remove from kept colors") : label("현재 색 보관", "Keep the current color")}><span aria-hidden="true"><Star size={18} fill={kept ? "currentColor" : "none"}/></span>{kept ? label("보관됨", "Kept") : label("보관", "Keep")}</button>
-          </div>
-          {savedColors.colors.length > 0 && <div className="cl-kept">
-            <h3 className="cl-label">{label("보관한 색", "Kept colors")}</h3>
-            <div className="favorite-colors">{savedColors.colors.map(hex => <button key={hex} type="button" title={hex} aria-label={`${label("색 선택", "Select color")} ${hex}`} aria-pressed={hex === activeHex.toUpperCase()} style={{ background: hex }} onClick={() => selectColor(hex)}/>)}</div>
-          </div>}
-        </aside>
-
-        <section id="color-import" tabIndex={-1} className="cl-card cl-source" aria-labelledby="cl-source-title">
-          <header className="cl-card-head">
-            <h2 id="cl-source-title" className="cl-label">{label("이미지에서 색 추출", "Extract from an image")}</h2>
-            {hasImage && <div className="cl-head-tools">
-              <div className="cl-seg" role="group" aria-label={label("이미지에서 색을 고르는 방식", "How to take colors from the image")}>
-                <button type="button" aria-pressed={imageMode === "extract"} onClick={() => setImageMode("extract")}>{label("영역 추출", "Extract")}</button>
-                <button type="button" aria-pressed={imageMode === "pick"} onClick={() => setImageMode("pick")}>{label("픽셀 피킹", "Pick a pixel")}</button>
-              </div>
-              {imageMode === "pick" && <button type="button" className="cl-btn cl-btn-ghost" onClick={clearImage}>{label("이미지 지우기", "Clear image")}</button>}
-            </div>}
-          </header>
-          <div className="image-workbench" style={{ "--cl-stage": `${stageHeight}px` } as CSSProperties}>
-            {!store.sourceImageUrl ? <ImageUploader onImageLoad={loadImage} /> : imageMode === "pick" ? <ImagePicker key={store.sourceImageUrl} src={store.sourceImageUrl} onPick={hex => selectColor(hex, undefined, "pixel")} /> : <ImageSelector imageUrl={store.sourceImageUrl} maxHeight={stageHeight} onSelectionComplete={src => { extractionSource.current = src || store.sourceImageUrl; if (extractionSource.current) void runExtraction(extractionSource.current) }} onClear={clearImage} />}
-          </div>
-          {hasImage && <div className="cl-source-controls">
-            {countControl}
-            <label className="cl-select"><span>{label("추출 방식", "Method")}</span><select value={store.extractionMethod} onChange={event => changeMethod(event.target.value as "histogram" | "kmeans")}><option value="histogram">{label("색상 분포", "Hue histogram")}</option><option value="kmeans">{label("면적 기반 · K-Means", "Area-based · K-Means")}</option></select></label>
-            <span className="cl-status" role="status">{busy ? label("추출 중…", "Extracting…") : label("바꾸면 바로 다시 추출해요", "Re-extracts as you change it")}</span>
-          </div>}
+          <div className="cl-panel" tabIndex={-1} id={tool}>{renderTool()}</div>
         </section>
-
-        <section id="color-edit" tabIndex={-1} className="cl-card cl-palette" aria-labelledby="cl-palette-title">
-          <header className="cl-card-head">
-            <div className="cl-palette-title">
-              <h2 id="cl-palette-title" className="cl-label">{label("팔레트", "Palette")}</h2>
-              {colors.length > 0 && <input className="cl-palette-name" aria-label={label("팔레트 이름", "Palette name")} value={palette?.name ?? "Untitled Palette"} onChange={event => { if (palette) store.setCurrentPalette({ ...palette, name: event.target.value }) }} maxLength={80}/>}
-              <span className="cl-count" aria-label={label(`${colors.length}색`, `${colors.length} colors`)}>{colors.length}</span>
-            </div>
-            <div id="color-save" className="cl-palette-actions">
-              <Link className="cl-btn cl-btn-ghost" href="/library">{label("라이브러리", "Library")}<ArrowUpRight size={14} aria-hidden="true"/></Link>
-              {colors.length > 0 && <>
-                <button type="button" className="cl-btn" onClick={() => setExportOpen(true)} title={label("PNG · JSON · CSS · SCSS로 내보내기", "Export as PNG, JSON, CSS or SCSS")}><ArrowDownToLine size={15} aria-hidden="true"/>{label("내보내기", "Export")}</button>
-                <button type="button" className="cl-btn cl-btn-primary" onClick={savePalette} title={label("이 브라우저의 라이브러리에 보관", "Keep in this browser's library")}>{label("저장", "Save")}</button>
-              </>}
-            </div>
-          </header>
-          {colors.length > 0 ? <>
-            <div className="palette-canvas" role="group" aria-label={label("편집할 팔레트 색", "Editable palette colors")}>
-              {colors.map((color, index) => <button key={index} type="button" aria-label={`${label("편집할 색 선택", "Select color to edit")} ${index + 1} · ${color.hex}`} aria-pressed={selectedIndex === index && activeHex.toUpperCase() === color.hex.toUpperCase()} onClick={() => selectColor(color.hex, index)}><span className="palette-canvas-color" style={{ background: color.hex }}/><span><b>{String(index + 1).padStart(2, "0")}</b><code>{color.hex}</code></span></button>)}
-            </div>
-            <div className="cl-palette-edit">
-              <PaletteEditor dense colors={colors} selectedIndex={selectedIndex} onSelect={index => selectColor(colors[index].hex, index)} onChange={changeColors} fallbackHex={activeHex}/>
-              {colors[selectedIndex] && activeHex.toUpperCase() !== colors[selectedIndex].hex.toUpperCase() && <button type="button" className="cl-btn cl-replace" onClick={() => changeColors(colors.map((color, index) => index === selectedIndex ? makeColor(activeHex) : color), selectedIndex)}><span className="cl-chip-dot" style={{ background: activeHex }} aria-hidden="true"/>{label(`${selectedIndex + 1}번을 현재 색으로 교체`, `Replace ${selectedIndex + 1} with the current color`)}</button>}
-            </div>
-            <div className="cl-palette-foot">
-              <div className="cl-palette-style"><StyleFilter dense currentStyle={store.currentStyle} onStyleChange={style => { requestId.current++; setBusy(false); store.setCurrentStyle(style); const updated = usePaletteStore.getState().currentPalette?.colors[selectedIndex]; if (updated) selectColor(updated.hex, selectedIndex) }} customSettings={store.customSettings} onCustomSettingsChange={settings => { requestId.current++; setBusy(false); store.setCustomSettings(settings); const updated = usePaletteStore.getState().currentPalette?.colors[selectedIndex]; if (updated) selectColor(updated.hex, selectedIndex) }} /></div>
-              {!hasImage && countControl}
-            </div>
-            {store.savedPalettes.length > 0 && <div className="cl-recent">
-              <h3 className="cl-label">{label("최근 저장", "Recently saved")}</h3>
-              <div className="saved-palette-row">{store.savedPalettes.slice(-4).reverse().map(item => <Link key={item.id} href={`/palette/${item.id}`} className="saved-palette-card"><div>{item.colors.map((color, index) => <span key={index} style={{ background: color.hex }}/>)}</div><p>{item.name}<span>{item.colors.length}</span></p></Link>)}</div>
-            </div>}
-          </> : <p className="cl-empty-palette" role="status">
-            {busy ? label("이미지 색 추출 중…", "Extracting colors…") : label("직접 추가하거나 이미지에서 추출한 색이 여기에 모여요.", "Colors you add or extract will appear here.")}
-          </p>}
-        </section>
-      </div>
-
-      <div className="cl-tools">
-        {TOOL_SECTIONS.map(item => <section key={item.id} id={item.panel} aria-labelledby={`cl-heading-${item.id}`} tabIndex={-1} className="cl-panel">
-          <header className="cl-panel-heading">
-            <h2 id={`cl-heading-${item.id}`}>{ko ? item.ko : item.en}</h2>
-            <p className="cl-panel-note">{ko ? item.koNote : item.enNote}</p>
-          </header>
-          {panelContent(item.id)}
-          {panelFootnote(item.id)}
-        </section>)}
-      </div>
-
+      </>}
       {currentPaletteForExport && <ExportModal open={exportOpen} onOpenChange={setExportOpen} palette={currentPaletteForExport}/>}
     </section>
   )

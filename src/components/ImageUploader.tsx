@@ -1,7 +1,8 @@
 "use client"
 
 import { useState, useCallback, useRef, useEffect } from "react"
-import { useTranslations } from "next-intl"
+import { useLocale, useTranslations } from "next-intl"
+import { ImagePlus, Link, Upload } from "lucide-react"
 import { IoCloudUploadOutline, IoLinkOutline, IoImageOutline, IoCloseOutline } from "react-icons/io5"
 import Image from "next/image"
 import { Button } from "@/components/ui/button"
@@ -12,53 +13,92 @@ interface ImageUploaderProps {
   onImageLoad: (imageUrl: string) => void
   currentImage?: string | null
   onClear?: () => void
+  lab?: boolean
 }
 
-export function ImageUploader({ onImageLoad, currentImage, onClear }: ImageUploaderProps) {
+export function ImageUploader({ onImageLoad, currentImage, onClear, lab = false }: ImageUploaderProps) {
   const t = useTranslations("imageUploader")
+  const ko = useLocale() === "ko"
   const [isDragging, setIsDragging] = useState(false)
   const [showUrlInput, setShowUrlInput] = useState(false)
   const [urlValue, setUrlValue] = useState("")
   const [isLoading, setIsLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const fileInputRef = useRef<HTMLInputElement>(null)
+  const urlButtonRef = useRef<HTMLButtonElement>(null)
+  const pending = useRef<FileReader | HTMLImageElement | null>(null)
 
-  const handleFile = useCallback(async (file: File) => {
-    if (!file.type.startsWith('image/')) {
-      setError(t("errInvalidImage"))
-      return
+  // An abandoned read or image request must not replace a newer selection.
+  const cancelLoad = useCallback(() => {
+    const task = pending.current
+    pending.current = null
+    if (task instanceof FileReader) task.abort()
+    else task?.removeAttribute("src")
+  }, [])
+  useEffect(() => cancelLoad, [cancelLoad])
+
+  const loadImage = useCallback((source: File | string) => {
+    cancelLoad()
+    const fail = (message: string) => {
+      pending.current = null
+      setIsLoading(false)
+      setError(message)
     }
 
     setIsLoading(true)
     setError(null)
 
+    // A file's MIME type alone does not tell us whether the browser can decode it.
+    const checkImage = (url: string) => {
+      const img = new window.Image()
+      pending.current = img
+      img.crossOrigin = "anonymous"
+      img.onerror = () => {
+        if (pending.current === img) fail(t(typeof source === "string" ? "errLoadUrlFail" : "errProcessFail"))
+      }
+      img.onload = () => {
+        if (pending.current !== img) return
+        if (!img.naturalWidth || !img.naturalHeight) return fail(t("errInvalidImage"))
+        pending.current = null
+        setIsLoading(false)
+        setShowUrlInput(false)
+        setUrlValue("")
+        onImageLoad(url)
+      }
+      img.src = url
+    }
+
+    if (typeof source === "string") {
+      const url = source.trim()
+      try { new URL(url) } catch { return fail(t("errInvalidUrl")) }
+      checkImage(url)
+      return
+    }
+    if (!source.type.startsWith("image/")) return fail(t("errInvalidImage"))
     try {
       const reader = new FileReader()
-      reader.onload = (e) => {
-        const result = e.target?.result as string
-        onImageLoad(result)
-        setIsLoading(false)
+      pending.current = reader
+      reader.onload = () => {
+        if (pending.current !== reader) return
+        if (typeof reader.result !== "string") return fail(t("errReadFail"))
+        checkImage(reader.result)
       }
       reader.onerror = () => {
-        setError(t("errReadFail"))
-        setIsLoading(false)
+        if (pending.current === reader) fail(t("errReadFail"))
       }
-      reader.readAsDataURL(file)
+      reader.readAsDataURL(source)
     } catch {
-      setError(t("errProcessFail"))
-      setIsLoading(false)
+      fail(t("errProcessFail"))
     }
-  }, [onImageLoad, t])
+  }, [cancelLoad, onImageLoad, t])
 
   const handleDrop = useCallback((e: React.DragEvent) => {
     e.preventDefault()
     setIsDragging(false)
 
     const file = e.dataTransfer.files[0]
-    if (file) {
-      handleFile(file)
-    }
-  }, [handleFile])
+    if (file) loadImage(file)
+  }, [loadImage])
 
   const handleDragOver = useCallback((e: React.DragEvent) => {
     e.preventDefault()
@@ -67,50 +107,27 @@ export function ImageUploader({ onImageLoad, currentImage, onClear }: ImageUploa
 
   const handleDragLeave = useCallback((e: React.DragEvent) => {
     e.preventDefault()
-    setIsDragging(false)
+    if (!(e.relatedTarget instanceof Node && e.currentTarget.contains(e.relatedTarget))) setIsDragging(false)
   }, [])
 
   const handleFileInput = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
-    if (file) {
-      handleFile(file)
-    }
-  }, [handleFile])
+    e.target.value = ""
+    if (file) loadImage(file)
+  }, [loadImage])
 
-  const handleUrlSubmit = useCallback(() => {
-    if (!urlValue) return
-
-    setIsLoading(true)
+  const closeUrlInput = () => {
+    cancelLoad()
+    setIsLoading(false)
     setError(null)
-
-    // Validate URL
-    try {
-      new URL(urlValue)
-    } catch {
-      setError(t("errInvalidUrl"))
-      setIsLoading(false)
-      return
-    }
-
-    // Test if image loads
-    const img = new window.Image()
-    img.crossOrigin = 'Anonymous'
-    img.onload = () => {
-      onImageLoad(urlValue)
-      setIsLoading(false)
-      setShowUrlInput(false)
-      setUrlValue("")
-    }
-    img.onerror = () => {
-      setError(t("errLoadUrlFail"))
-      setIsLoading(false)
-    }
-    img.src = urlValue
-  }, [urlValue, onImageLoad, t])
+    setShowUrlInput(false)
+    urlButtonRef.current?.focus()
+  }
 
   // Handle paste event
   useEffect(() => {
     const handlePaste = (e: ClipboardEvent) => {
+      if (e.defaultPrevented || !fileInputRef.current) return
       const items = e.clipboardData?.items
       if (!items) return
 
@@ -119,7 +136,8 @@ export function ImageUploader({ onImageLoad, currentImage, onClear }: ImageUploa
         if (item.type.startsWith('image/')) {
           const file = item.getAsFile()
           if (file) {
-            handleFile(file)
+            e.preventDefault()
+            loadImage(file)
             break
           }
         }
@@ -128,7 +146,7 @@ export function ImageUploader({ onImageLoad, currentImage, onClear }: ImageUploa
 
     window.addEventListener('paste', handlePaste)
     return () => window.removeEventListener('paste', handlePaste)
-  }, [handleFile])
+  }, [loadImage])
 
   if (currentImage) {
     return (
@@ -154,6 +172,41 @@ export function ImageUploader({ onImageLoad, currentImage, onClear }: ImageUploa
       </div>
     )
   }
+
+  if (lab) return (
+    <div className="cl-dropzone" data-dragging={isDragging} aria-busy={isLoading}
+      onDrop={handleDrop} onDragOver={handleDragOver} onDragLeave={handleDragLeave}>
+      <input hidden ref={fileInputRef} type="file" accept="image/*" onChange={handleFileInput} />
+      <ImagePlus className="cl-drop-icon" size={36} strokeWidth={1.5} aria-hidden="true" />
+      <h2>{ko ? "이미지에서 팔레트 만들기" : "Create a palette from an image"}</h2>
+      <p>{ko ? "주요 색과 색별 면적, 밝기 분포를 분석해요." : "See the main colors, their proportions and the brightness distribution."}</p>
+      <div className="cl-upload-actions">
+        <button type="button" className="cl-btn cl-btn-primary" disabled={isLoading} onClick={() => fileInputRef.current?.click()}>
+          <Upload size={17} aria-hidden="true" />{isLoading ? t("loading") : ko ? "이미지 올리기" : "Upload image"}
+        </button>
+        <button ref={urlButtonRef} type="button" className="cl-btn cl-btn-ghost" aria-expanded={showUrlInput}
+          onClick={() => { if (showUrlInput) closeUrlInput(); else { setError(null); setShowUrlInput(true) } }}>
+          <Link size={16} aria-hidden="true" />{ko ? "주소로 열기" : "Open URL"}
+        </button>
+      </div>
+      <p className="cl-upload-hint">
+        {ko ? "이미지를 끌어 놓거나 " : "Drop an image or paste with "}<kbd>⌘V</kbd> / <kbd>Ctrl+V</kbd>{ko && "로 붙여넣기"}
+      </p>
+      {showUrlInput && (
+        <form className="image-url-field" noValidate onSubmit={event => { event.preventDefault(); loadImage(urlValue) }}
+          onKeyDown={event => { if (event.key === "Escape") closeUrlInput() }}>
+          <label htmlFor="image-source-url">{t("urlLabel")}</label>
+          <div className="image-url-actions">
+            <Input id="image-source-url" type="url" autoFocus required placeholder={t("urlPlaceholder")}
+              value={urlValue} onChange={event => setUrlValue(event.target.value)} />
+            <button type="button" className="cl-btn cl-btn-ghost" onClick={closeUrlInput}>{t("cancel")}</button>
+            <button type="submit" className="cl-btn cl-btn-primary" disabled={isLoading || !urlValue.trim()}>{t("load")}</button>
+          </div>
+        </form>
+      )}
+      {error && <p role="alert" className="cl-error">{error}</p>}
+    </div>
+  )
 
   return (
     <div className="space-y-4">
@@ -220,12 +273,12 @@ export function ImageUploader({ onImageLoad, currentImage, onClear }: ImageUploa
             placeholder={t("urlPlaceholder")}
             value={urlValue}
             onChange={(e) => setUrlValue(e.target.value)}
-            onKeyDown={(e) => e.key === 'Enter' && handleUrlSubmit()}
+            onKeyDown={(e) => e.key === 'Enter' && loadImage(urlValue)}
           />
-          <Button variant="ghost" onClick={() => setShowUrlInput(false)}>
+          <Button variant="ghost" onClick={closeUrlInput}>
             {t("cancel")}
           </Button>
-          <Button onClick={handleUrlSubmit} disabled={isLoading}>
+          <Button onClick={() => loadImage(urlValue)} disabled={isLoading}>
             {t("load")}
           </Button>
           </div>

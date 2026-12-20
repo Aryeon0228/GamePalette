@@ -55,15 +55,15 @@ export async function extractColors(
 }
 
 /**
- * K-means area shares count pixels with alpha >= 128 in the resized analysis image.
- * Shares correspond to the returned color order; histogram extraction and images
- * without eligible pixels have no area measurement. K-means may return fewer
- * colors than requested when its final RGB centroids coincide.
+ * Area shares count pixels with alpha >= 128 in the resized analysis image
+ * and follow the returned color order. Histogram callers opt in to nearest-color
+ * shares. Both methods may return fewer colors than requested.
  */
 export async function extractColorsWithArea(
   imageUrl: string,
   colorCount: number = 5,
-  method: ExtractionMethod = 'histogram'
+  method: ExtractionMethod = 'histogram',
+  measureHistogramAreas = false
 ): Promise<{ colors: Color[]; areaPercentages: number[] | null }> {
   return new Promise((resolve, reject) => {
     const img = new Image();
@@ -72,7 +72,7 @@ export async function extractColorsWithArea(
     img.onload = () => {
       try {
         const canvas = document.createElement('canvas');
-        const ctx = canvas.getContext('2d');
+        const ctx = canvas.getContext('2d', { willReadFrequently: true });
 
         if (!ctx) {
           reject(new Error('Could not get canvas context'));
@@ -112,6 +112,13 @@ export async function extractColorsWithArea(
           const pixels = getPixelArray(imageData.data);
           dominantColors = kMeansClustering(pixels, colorCount);
           areaPercentages = measureColorAreas(imageData.data, dominantColors);
+        } else if (measureHistogramAreas) {
+          const candidates = histogramAreaColors(imageData.data, colorCount);
+          const shares = candidates.length ? measureColorAreas(imageData.data, candidates) : null;
+          // Overlapping histogram peaks can produce identical representatives.
+          // Keep only colors assigned at least one pixel, in the same order.
+          dominantColors = shares ? candidates.filter((_, i) => shares[i] > 0) : [];
+          areaPercentages = shares?.filter(share => share > 0) ?? null;
         } else {
           const pixels = getPixelDataArray(imageData.data);
           dominantColors = extractColorsFromHueHistogram(pixels, colorCount);
@@ -202,11 +209,7 @@ function kMeansClustering(pixels: RgbColor[], k: number, maxIterations: number =
   const uniqueCentroids = [...new Map(
     centroids.map(color => [`${color.r},${color.g},${color.b}`, color])
   ).values()];
-  return uniqueCentroids.sort((a, b) => {
-    const lumA = 0.299 * a.r + 0.587 * a.g + 0.114 * a.b;
-    const lumB = 0.299 * b.r + 0.587 * b.g + 0.114 * b.b;
-    return lumB - lumA;
-  });
+  return uniqueCentroids.sort(byBrightness);
 }
 
 function nearestCentroidIndex(pixel: RgbColor, centroids: RgbColor[]): number {
@@ -239,38 +242,35 @@ function measureColorAreas(data: Uint8ClampedArray, centroids: RgbColor[]): numb
 }
 
 function initializeCentroids(pixels: RgbColor[], k: number): RgbColor[] {
-  const centroids: RgbColor[] = [];
-
-  // Choose first centroid randomly
-  centroids.push(pixels[Math.floor(Math.random() * pixels.length)]);
-
-  // Choose remaining centroids with probability proportional to distance
+  // A fixed sequence keeps the colors and their area shares reproducible
+  // when reopening an image, resetting a crop or returning to a color count.
+  let seed = 42;
+  const random = () => {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    return seed / 0x100000000;
+  };
+  const centroids = [pixels[Math.floor(random() * pixels.length)]];
+  const distances = new Float64Array(pixels.length).fill(Infinity);
   while (centroids.length < k) {
-    const distances: number[] = pixels.map(pixel => {
-      let minDist = Infinity;
-      for (const centroid of centroids) {
-        const dist = colorDistance(pixel, centroid);
-        if (dist < minDist) minDist = dist;
-      }
-      return minDist;
-    });
-
-    const totalDistance = distances.reduce((a, b) => a + b, 0);
-    if (totalDistance === 0) {
-      break; // Every distinct training color already has a centroid.
-    }
-
-    let random = Math.random() * totalDistance;
+    // Update the nearest distance using only the newest centroid.
+    const newest = centroids[centroids.length - 1];
+    let total = 0;
     for (let i = 0; i < pixels.length; i++) {
-      if (distances[i] === 0) continue;
-      random -= distances[i];
-      if (random <= 0) {
+      distances[i] = Math.min(distances[i], colorDistance(pixels[i], newest));
+      total += distances[i];
+    }
+    if (total === 0) break;
+
+    const target = random() * total;
+    let cumulative = 0;
+    for (let i = 0; i < pixels.length; i++) {
+      cumulative += distances[i];
+      if (cumulative > target) {
         centroids.push(pixels[i]);
         break;
       }
     }
   }
-
   return centroids;
 }
 
@@ -313,10 +313,34 @@ function averageColorRgb(colors: RgbColor[]): RgbColor {
 // HUE HISTOGRAM METHOD
 // ============================================
 
-function getPixelDataArray(data: Uint8ClampedArray): PixelData[] {
+function byBrightness(a: RgbColor, b: RgbColor): number {
+  const lumA = 0.299 * a.r + 0.587 * a.g + 0.114 * a.b;
+  const lumB = 0.299 * b.r + 0.587 * b.g + 0.114 * b.b;
+  return lumB - lumA;
+}
+
+function histogramAreaColors(data: Uint8ClampedArray, colorCount: number): RgbColor[] {
+  // Flat artwork may already fit the requested palette. Keep its actual RGB
+  // values, including different shades of one hue, instead of averaging them.
+  const distinct = new Map<number, RgbColor>();
+  for (let i = 0; i < data.length; i += 4) {
+    if (data[i + 3] < 128) continue;
+    const r = data[i], g = data[i + 1], b = data[i + 2];
+    const key = (r << 16) | (g << 8) | b;
+    if (distinct.has(key)) continue;
+    if (distinct.size >= colorCount) {
+      // Use the same eligible pixels for peak detection and area measurement.
+      return extractColorsFromHueHistogram(getPixelDataArray(data, 1), colorCount);
+    }
+    distinct.set(key, { r, g, b });
+  }
+  return [...distinct.values()].sort(byBrightness);
+}
+
+function getPixelDataArray(data: Uint8ClampedArray, stride = 4): PixelData[] {
   const pixels: PixelData[] = [];
 
-  for (let i = 0; i < data.length; i += 4) {
+  for (let i = 0; i < data.length; i += 4 * stride) {
     const r = data[i];
     const g = data[i + 1];
     const b = data[i + 2];
@@ -325,14 +349,7 @@ function getPixelDataArray(data: Uint8ClampedArray): PixelData[] {
     // Skip transparent pixels
     if (a < 128) continue;
 
-    // Sample every 4th pixel for performance
-    if (i % 16 === 0) {
-      const hsl = rgbToHsl(r, g, b);
-      pixels.push({
-        rgb: { r, g, b },
-        hsl
-      });
-    }
+    pixels.push({ rgb: { r, g, b }, hsl: rgbToHsl(r, g, b) });
   }
 
   return pixels;
@@ -497,12 +514,7 @@ function extractColorsFromHueHistogram(pixels: PixelData[], colorCount: number):
     }
   }
 
-  // Sort by luminance (brightness) and ensure we return exactly colorCount colors
-  return colors.slice(0, colorCount).sort((a, b) => {
-    const lumA = 0.299 * a.r + 0.587 * a.g + 0.114 * a.b;
-    const lumB = 0.299 * b.r + 0.587 * b.g + 0.114 * b.b;
-    return lumB - lumA;
-  });
+  return colors.slice(0, colorCount).sort(byBrightness);
 }
 
 function smoothHistogram(counts: number[]): number[] {

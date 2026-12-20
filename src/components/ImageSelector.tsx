@@ -28,8 +28,8 @@ type SelectionShape = "rect" | "lasso"
 
 interface ImageSelectorProps {
   imageUrl: string
-  onSelectionComplete: (croppedImageUrl: string | null) => void
-  onClear?: () => void
+  onSelectionComplete: (croppedImageUrl: string) => void
+  onCancel: () => void
   className?: string
   maxHeight?: number
 }
@@ -52,7 +52,7 @@ function getPolygonArea(points: Point[]): number {
 export function ImageSelector({
   imageUrl,
   onSelectionComplete,
-  onClear,
+  onCancel,
   className,
   maxHeight = 400,
 }: ImageSelectorProps) {
@@ -69,7 +69,6 @@ export function ImageSelector({
   const [tempLassoSelection, setTempLassoSelection] = useState<Point[]>([])
   const [imageLoaded, setImageLoaded] = useState(false)
   const [imageDimensions, setImageDimensions] = useState({ width: 0, height: 0 })
-  const [selectionMode, setSelectionMode] = useState(false)
 
   const activeRectSelection = tempRectSelection || rectSelection
   const activeLassoSelection = tempLassoSelection.length > 0 ? tempLassoSelection : lassoSelection
@@ -108,6 +107,7 @@ export function ImageSelector({
     img.src = imageUrl
 
     return () => {
+      img.onload = null
       window.removeEventListener("resize", updateDimensions)
     }
   }, [imageUrl, maxHeight])
@@ -118,7 +118,6 @@ export function ImageSelector({
     if (!canvas || !ctx || !imageLoaded) return
 
     ctx.clearRect(0, 0, canvas.width, canvas.height)
-    if (!selectionMode) return
 
     const drawRectSelection = (selection: RectSelection) => {
       const { startX, startY, endX, endY } = selection
@@ -210,7 +209,6 @@ export function ImageSelector({
     activeRectSelection,
     imageLoaded,
     isSelecting,
-    selectionMode,
     selectionShape,
   ])
 
@@ -234,7 +232,6 @@ export function ImageSelector({
 
   const handlePointerDown = useCallback(
     (event: React.PointerEvent<HTMLCanvasElement>) => {
-      if (!selectionMode) return
 
       const canvas = canvasRef.current
       if (!canvas) return
@@ -256,12 +253,12 @@ export function ImageSelector({
 
       canvas.setPointerCapture(event.pointerId)
     },
-    [getPointerPosition, selectionMode, selectionShape]
+    [getPointerPosition, selectionShape]
   )
 
   const handlePointerMove = useCallback(
     (event: React.PointerEvent<HTMLCanvasElement>) => {
-      if (!selectionMode || !isSelecting) return
+      if (!isSelecting) return
       const point = getPointerPosition(event)
 
       if (selectionShape === "rect") {
@@ -286,12 +283,12 @@ export function ImageSelector({
         })
       }
     },
-    [getPointerPosition, isSelecting, selectionMode, selectionShape]
+    [getPointerPosition, isSelecting, selectionShape]
   )
 
   const handlePointerUp = useCallback(
     (event: React.PointerEvent<HTMLCanvasElement>) => {
-      if (!selectionMode || !isSelecting) return
+      if (!isSelecting) return
 
       setIsSelecting(false)
       if (selectionShape === "rect") {
@@ -318,7 +315,7 @@ export function ImageSelector({
         canvas.releasePointerCapture(event.pointerId)
       }
     },
-    [isSelecting, selectionMode, selectionShape]
+    [isSelecting, selectionShape]
   )
 
   const handleConfirmSelection = useCallback(() => {
@@ -379,31 +376,7 @@ export function ImageSelector({
     }
 
     resetAllSelections()
-    setSelectionMode(false)
   }, [imageDimensions, lassoSelection, onSelectionComplete, rectSelection, resetAllSelections, selectionShape])
-
-  const handleClearSelection = useCallback(() => {
-    resetAllSelections()
-    onSelectionComplete(null)
-  }, [onSelectionComplete, resetAllSelections])
-
-  const handleClearImage = useCallback(() => {
-    resetAllSelections()
-    setSelectionMode(false)
-    setIsSelecting(false)
-    onClear?.()
-  }, [onClear, resetAllSelections])
-
-  const handleStartSelectionMode = useCallback(() => {
-    resetAllSelections()
-    setSelectionMode(true)
-  }, [resetAllSelections])
-
-  const handleCancelSelectionMode = useCallback(() => {
-    resetAllSelections()
-    setSelectionMode(false)
-    setIsSelecting(false)
-  }, [resetAllSelections])
 
   return (
     <div className={cn("space-y-4", className)}>
@@ -422,7 +395,7 @@ export function ImageSelector({
           }}
         />
 
-        {imageLoaded && selectionMode && (
+        {imageLoaded && (
           <canvas
             ref={canvasRef}
             width={imageDimensions.width}
@@ -435,90 +408,30 @@ export function ImageSelector({
           />
         )}
 
-        {selectionMode && !hasSelection && (
+        {!hasSelection && (
           <div className="absolute top-2 left-2 bg-primary text-primary-foreground text-xs px-2 py-1 rounded-lg">
             {selectionShape === "rect" ? t("dragRect") : t("drawLasso")}
           </div>
         )}
       </div>
 
-      <div className="flex items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
-          {!selectionMode ? (
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={handleStartSelectionMode}
-            >
-              <IoCropOutline className="h-4 w-4 mr-2" />
-              {t("selectRegion")}
-            </Button>
-          ) : (
-            <>
-              <div className="flex items-center gap-1 rounded-lg border border-border p-1">
-                <Button
-                  variant={selectionShape === "rect" ? "secondary" : "ghost"}
-                  size="sm"
-                  onClick={() => {
-                    resetAllSelections()
-                    setSelectionShape("rect")
-                  }}
-                >
-                  <IoCropOutline className="h-4 w-4 mr-2" />
-                  {t("rect")}
-                </Button>
-                <Button
-                  variant={selectionShape === "lasso" ? "secondary" : "ghost"}
-                  size="sm"
-                  onClick={() => {
-                    resetAllSelections()
-                    setSelectionShape("lasso")
-                  }}
-                >
-                  <IoBrushOutline className="h-4 w-4 mr-2" />
-                  {t("lasso")}
-                </Button>
-              </div>
-
-              {hasSelection ? (
-                <Button variant="default" size="sm" onClick={handleConfirmSelection}>
-                  <IoCheckmarkOutline className="h-4 w-4 mr-2" />
-                  {t("extractFromSelection")}
-                </Button>
-              ) : (
-                <Button variant="ghost" size="sm" onClick={handleCancelSelectionMode}>
-                  <IoCloseOutline className="h-4 w-4 mr-2" />
-                  {t("cancel")}
-                </Button>
-              )}
-
-              {hasSelection && (
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={handleClearSelection}
-                >
-                  <IoRefreshOutline className="h-4 w-4 mr-2" />
-                  {t("reset")}
-                </Button>
-              )}
-            </>
-          )}
+      <div className="cl-region-actions">
+        <div className="cl-seg" role="group" aria-label={t("selectRegion")}>
+          {(["rect", "lasso"] as const).map(shape => (
+            <button type="button" key={shape} aria-pressed={selectionShape === shape}
+              onClick={() => { resetAllSelections(); setSelectionShape(shape) }}>
+              {shape === "rect" ? <IoCropOutline /> : <IoBrushOutline />}{t(shape)}
+            </button>
+          ))}
         </div>
-
-        {onClear && (
-          <Button variant="destructive" size="sm" onClick={handleClearImage}>
-            <IoCloseOutline className="h-4 w-4 mr-2" />
-            {t("clearImage")}
-          </Button>
-        )}
+        {hasSelection && <Button variant="default" size="sm" onClick={handleConfirmSelection}>
+          <IoCheckmarkOutline className="mr-2"/>{t("extractFromSelection")}
+        </Button>}
+        {hasSelection && <Button variant="outline" size="sm" onClick={resetAllSelections}>
+          <IoRefreshOutline className="mr-2"/>{t("reset")}
+        </Button>}
+        <Button variant="ghost" size="sm" onClick={onCancel}><IoCloseOutline className="mr-2"/>{t("cancel")}</Button>
       </div>
-
-      {hasSelection && selectionMode && (
-        <p className="text-xs text-muted-foreground text-center">
-          {t("selectionReady")}
-        </p>
-      )}
     </div>
   )
 }
